@@ -11,7 +11,10 @@
 <body>
   <header class="top">
     <strong>Gestión Fitness</strong>
-    <nav aria-label="Secciones"><a href="#actividad">Actividad</a><a href="#plan">Plan</a><a href="#pruebas">Pruebas</a><a href="#fuerza">Fuerza</a></nav>
+    <nav aria-label="Secciones">
+      <a href="#actividad">Actividad</a><a href="#plan">Plan</a><a href="#pruebas">Pruebas</a>
+      <a href="#fuerza">Fuerza</a><a href="#estiramientos">Estiramientos</a><a href="#dieta">Dieta</a>
+    </nav>
   </header>
   <main>
     <section class="hero" aria-labelledby="principal">
@@ -87,12 +90,34 @@
     </section>
 
     <section id="fuerza" aria-labelledby="titulo-fuerza">
-      <h2 id="titulo-fuerza">Casa, gimnasio y alimentación</h2>
-      <div class="scenarios">
+      <h2 id="titulo-fuerza">Fuerza en casa y en el gimnasio</h2>
+      <div class="scenarios two">
         <article class="panel"><h3>En casa · 05:30</h3><p>Reserva 25 minutos para una rutina autorizada o para preparar la jornada. La ficha incluye silla, flexión en pared y remo con goma, sin mancuernas. Los días de recuperación también cuentan para mantener el hábito.</p><a href="calistenia-ilustrada.pdf" download>Descargar las fichas ilustradas</a></article>
         <article class="panel"><h3>En el gimnasio</h3><p>Lleva una estructura de cuerpo completo para valorar con tu equipo: movimiento de piernas, empuje, tirón y apoyo del tronco. La ficha incluye prensa, remo en máquina y elevación de talones con apoyo.</p></article>
-        <article class="panel"><h3>Alimentación y peso</h3><p>Prioriza comidas regulares, verduras, fruta, legumbres, cereales integrales y fuentes de proteína. Valora con tu equipo un objetivo gradual de peso y confirma si tienes indicaciones sobre sal o líquidos.</p></article>
       </div>
+    </section>
+
+    <section id="estiramientos" aria-labelledby="titulo-estiramientos">
+      <h2 id="titulo-estiramientos">Estiramientos</h2>
+      <div class="panel" id="importar-fichas">
+        <label for="fichas" class="emphasis">Abrir mis estiramientos y mi dieta</label>
+        <p>Selecciona tu archivo de fichas JSON. Se lee en este dispositivo y se cierra al recargar la página.</p>
+        <input type="file" id="fichas" accept=".json">
+        <p role="status" id="error-fichas"></p>
+      </div>
+      <div id="rutinas" class="scenarios two"></div>
+    </section>
+
+    <section id="dieta" aria-labelledby="titulo-dieta">
+      <h2 id="titulo-dieta">Dieta semanal</h2>
+      <p id="sin-menu"><a href="#importar-fichas">Abrir mis fichas locales</a> para consultar el menú por día.</p>
+      <div id="menu-semanal" hidden>
+        <label for="dia">Día de la semana</label>
+        <select id="dia"></select>
+        <div id="comidas" class="panel" aria-live="polite"></div>
+        <div id="notas-dieta"></div>
+      </div>
+      <details class="panel"><summary>Alimentación y peso</summary><p>Prioriza comidas regulares, verduras, fruta, legumbres, cereales integrales y fuentes de proteína. Valora con tu equipo un objetivo gradual de peso y confirma si tienes indicaciones sobre sal o líquidos.</p></details>
     </section>
   </main>
   <footer>Gestión Fitness · PIDEGUCI</footer>

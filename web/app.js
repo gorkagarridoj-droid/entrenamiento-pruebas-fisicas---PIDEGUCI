@@ -224,3 +224,75 @@ byId('archivos').addEventListener('change', async (event) => {
 });
 
 render();
+
+// Las fichas y sus fotos se leen en memoria, sin enviarlas al servidor.
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function photoDetails(photo, title) {
+  const details = document.createElement('details');
+  const img = document.createElement('img');
+  if (!photo.startsWith('data:image/jpeg;base64,')) throw new Error('Foto no válida');
+  img.src = photo;
+  img.alt = title;
+  img.loading = 'lazy';
+  const link = element('a', 'Descargar foto');
+  link.href = photo;
+  link.download = title + '.jpg';
+  details.append(element('summary', 'Ver foto de la ficha'), img, link);
+  return details;
+}
+
+function openPlans({ routines, days, notes, photo }) {
+  if (days.length !== 7 || !routines.length) throw new Error('Fichas incompletas');
+  const cards = routines.map((routine) => {
+    const card = document.createElement('article');
+    card.className = 'panel';
+    const list = document.createElement('ol');
+    for (const [name, description] of routine.steps) {
+      const item = document.createElement('li');
+      item.append(element('strong', name), ' · ', description);
+      list.append(item);
+    }
+    card.append(element('h3', routine.title), element('p', routine.note), list,
+      photoDetails(routine.photo, routine.title));
+    return card;
+  });
+
+  const day = byId('dia');
+  const menus = days.map(({ meals }) => {
+    const list = document.createElement('dl');
+    for (const [meal, food] of meals) {
+      list.append(element('dt', meal), element('dd', food));
+    }
+    return list;
+  });
+  const original = photoDetails(photo, 'Dieta semanal');
+  byId('rutinas').replaceChildren(...cards);
+  byId('notas-dieta').replaceChildren(element('p', notes), original);
+  day.replaceChildren(...days.map(({ name }) => element('option', name)));
+  day.selectedIndex = (new Date().getDay() + 6) % 7;
+  day.onchange = () => byId('comidas').replaceChildren(menus[day.selectedIndex]);
+  day.onchange();
+  byId('menu-semanal').hidden = false;
+  byId('sin-menu').hidden = true;
+}
+
+const embedded = byId('fichas-locales');
+if (embedded) {
+  openPlans(JSON.parse(embedded.textContent));
+  byId('importar-fichas').hidden = true;
+}
+byId('fichas').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    openPlans(JSON.parse(await file.text()));
+    byId('error-fichas').textContent = 'Fichas abiertas en este dispositivo.';
+  } catch {
+    byId('error-fichas').textContent = 'No se pudo leer el archivo de fichas. Selecciona el JSON de Gestión Fitness.';
+  }
+});
