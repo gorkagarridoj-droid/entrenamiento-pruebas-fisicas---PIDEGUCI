@@ -5,6 +5,10 @@ Preparación pruebas físicas GC
 
 Aplicación web para preparar las pruebas PIDEGUCI y seguir la evolución hacia un 10K. Incluye tres escenarios a seis meses, fichas de fuerza y un historial que calcula duración, distancia, ritmo y pulso medio cuando constan en la exportación.
 
+### Conversación de referencia
+
+[Chat compartido sobre Gestión Fitness](https://chatgpt.com/s/cx_6b2d5387338c8191b4f3ecc3927d8216)
+
 ### Abrir la aplicación
 
 Desde la carpeta del repositorio:
