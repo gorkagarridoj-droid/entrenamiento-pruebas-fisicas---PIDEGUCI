@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Gestión Fitness · PIDEGUCI</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <strong>Gestión Fitness</strong>
+    <nav aria-label="Secciones"><a href="#actividad">Actividad</a><a href="#plan">Plan</a><a href="#pruebas">Pruebas</a><a href="#fuerza">Fuerza</a></nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="principal">
+      <div>
+        <p class="label">PIDEGUCI · Preparación física</p>
+        <h1 id="principal">Tu camino al 10K</h1>
+        <p>Reúne tus entrenamientos y sigue tu evolución hacia las pruebas físicas y los 10 km.</p>
+        <a class="button" href="#actividad">Importar entrenamientos</a>
+      </div>
+      <aside class="goal"><span>Objetivo a seis meses</span><strong>10 km</strong><span>50:00 · 5:00 min/km</span><small>Meta optimista, revisable según tu evolución.</small></aside>
+    </section>
+
+    <section id="actividad" aria-labelledby="titulo-actividad">
+      <h2 id="titulo-actividad">Actividad</h2>
+      <div class="metrics">
+        <div><span>Sesiones importadas</span><strong id="sesiones">0</strong></div>
+        <div><span>Distancia registrada</span><strong id="distancia">—</strong></div>
+        <div><span>Tiempo de actividad</span><strong id="tiempo">—</strong></div>
+      </div>
+      <div class="panel">
+        <h3>Importa tus archivos</h3>
+        <p>Garmin Connect: exporta una actividad como <strong>TCX</strong>. En iPhone, exporta los datos desde la app <strong>Salud</strong>, descomprime el ZIP y selecciona <strong>export.xml</strong>. Puedes seleccionar varios archivos a la vez.</p>
+        <input id="archivos" type="file" accept=".tcx,.xml" multiple aria-label="Seleccionar archivos TCX o XML">
+        <p id="aviso" role="status" aria-live="polite"></p>
+        <p class="muted">Los archivos se procesan aquí. Se conservan los resúmenes de las sesiones en este navegador. La importación se hace por archivo.</p>
+      </div>
+      <div class="panel">
+        <h3>Historial</h3>
+        <p id="vacio">Añade un archivo para ver tus primeras sesiones.</p>
+        <div id="tabla" class="table-wrap" hidden>
+          <table><thead><tr><th>Fecha</th><th>Actividad</th><th>Distancia</th><th>Tiempo</th><th>Ritmo*</th><th>Pulso medio</th><th>Origen</th></tr></thead><tbody id="historial"></tbody></table>
+        </div>
+        <p id="nota-ritmo" class="muted" hidden>* Ritmo calculado con la duración y la distancia informadas por el archivo. Puede diferir del ritmo en movimiento del reloj.</p>
+      </div>
+    </section>
+
+    <section id="plan" aria-labelledby="titulo-plan">
+      <h2 id="titulo-plan">Tres escenarios para seis meses</h2>
+      <p class="notice">Acordar con cardiología qué actividades y límites de esfuerzo son adecuados antes de aumentar la carga, empezar a correr o hacer pruebas cronometradas. Los escenarios son metas para revisar, sin progresión automática.</p>
+      <div class="scenarios">
+        <article class="panel"><h3>Básico</h3><p class="emphasis">Recuperar la constancia</p><p>Consolidar una rutina de actividad autorizada y revisar qué duración toleras. Si resulta apropiado, plantear completar los 10 km caminando, sin objetivo de tiempo.</p></article>
+        <article class="panel"><h3>Medio</h3><p class="emphasis">Completar los 10 km</p><p>Si se autoriza correr y hay buena tolerancia, alternar caminar y correr o completar la distancia a ritmo cómodo. Registrar la respuesta y revisar el objetivo.</p></article>
+        <article class="panel"><h3>Optimista</h3><p class="emphasis">Acercarse a 50 minutos</p><p>Valorar los 5:00 min/km si ya se toleran los 10 km y el equipo clínico da el visto bueno para aumentar la intensidad. Mantener el escenario medio si la evolución lo aconseja.</p></article>
+      </div>
+      <div class="panel"><h3>Revisión mensual</h3><p>Revisa constancia, recuperación, síntomas y distancia tolerada. Ajusta la meta con tu equipo si aparece alguna limitación. El reloj aporta un registro de la sesión, y los límites de esfuerzo los fija el equipo clínico.</p></div>
+    </section>
+
+    <section id="pruebas" aria-labelledby="titulo-pruebas">
+      <h2 id="titulo-pruebas">Pruebas PIDEGUCI</h2>
+      <div class="scenarios two">
+        <article class="panel"><h3>BOE consolidado</h3><p>Art. 15 de la Orden PCI/362/2019, actualización consultada de 28/09/2023.</p><ul><li>R2 · Resistencia, 2.000 m</li><li>V2 · Velocidad, 60 m, o C1 · Coordinación</li><li>P1 · Salto vertical o P3 · Extensiones de brazos</li></ul><a href="https://www.boe.es/buscar/act.php?id=BOE-A-2019-4651#a1-7">Consultar el artículo 15</a></article>
+        <article class="panel"><h3>Cambios descritos por IGC</h3><p>Nota sobre el grupo de trabajo de diciembre de 2026.</p><ul><li>R2 · Resistencia, 2.000 m</li><li>C2 · Circuito de agilidad y velocidad</li><li>P1 · Salto vertical o P3 · Extensiones de brazos</li></ul><a href="https://www.igcprofesional.es/2026/12/18/pruebas-fisicas-guardia-civil-c2-ccaceo-ccatceo/">Leer la nota de IGC</a></article>
+      </div>
+      <p>La convocatoria concreta determina qué pruebas y marcas te corresponden. La calificación queda pendiente de contrastarla con tu convocatoria y tramo.</p>
+    </section>
+
+    <section id="fuerza" aria-labelledby="titulo-fuerza">
+      <h2 id="titulo-fuerza">Casa, gimnasio y alimentación</h2>
+      <div class="scenarios">
+        <article class="panel"><h3>En casa · 05:30</h3><p>Reserva 25 minutos para una rutina autorizada o para preparar la jornada. La ficha incluye silla, flexión en pared y remo con goma, sin mancuernas. Los días de recuperación también cuentan para mantener el hábito.</p><a href="calistenia-ilustrada.pdf" download>Descargar las fichas ilustradas</a></article>
+        <article class="panel"><h3>En el gimnasio</h3><p>Lleva una estructura de cuerpo completo para valorar con tu equipo: movimiento de piernas, empuje, tirón y apoyo del tronco. La ficha incluye prensa, remo en máquina y elevación de talones con apoyo.</p></article>
+        <article class="panel"><h3>Alimentación y peso</h3><p>Prioriza comidas regulares, verduras, fruta, legumbres, cereales integrales y fuentes de proteína. Valora con tu equipo un objetivo gradual de peso y confirma si tienes indicaciones sobre sal o líquidos.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer>Gestión Fitness · PIDEGUCI</footer>
+</body>
+</html>
