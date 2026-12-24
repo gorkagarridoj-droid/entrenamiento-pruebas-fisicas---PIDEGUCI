@@ -2,6 +2,45 @@ const storageKey = 'gestion-fitness.actividad.v1';
 const number = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' });
 const byId = (id) => document.getElementById(id);
+const examDate = byId('fecha-pruebas');
+const examKey = 'gestion-fitness.fecha-pruebas';
+
+function showExam(today = new Date()) {
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const days = (examDate.valueAsNumber - day) / 86400000;
+  const label = byId('calendario');
+  const status = byId('cuenta');
+  if (!examDate.value) {
+    const year = today.getFullYear() + (today.getMonth() > 5 ? 1 : 0);
+    label.textContent = `Pruebas físicas · Mayo y junio de ${year} (orientativo)`;
+    status.textContent = '';
+    return;
+  }
+  const selected = examDate.valueAsDate.toLocaleDateString('es-ES', { dateStyle: 'long', timeZone: 'UTC' });
+  label.textContent = `Pruebas físicas · ${selected}`;
+  status.textContent = days === 0 ? 'Hoy son las pruebas.' :
+    new Intl.RelativeTimeFormat('es').format(days, 'day');
+}
+
+showExam();
+try {
+  examDate.value = localStorage.getItem(examKey) || '';
+  showExam();
+} catch {
+  byId('cuenta').textContent = 'La fecha solo estará disponible durante esta sesión.';
+}
+examDate.addEventListener('change', () => {
+  showExam();
+  try {
+    if (examDate.value) localStorage.setItem(examKey, examDate.value);
+    else localStorage.removeItem(examKey);
+  } catch {
+    byId('cuenta').textContent += ' No se pudo guardar el cambio en este navegador.';
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) showExam();
+});
 const show = (value, formatter) => value === null ? '—' : formatter(value);
 
 function finite(value) {

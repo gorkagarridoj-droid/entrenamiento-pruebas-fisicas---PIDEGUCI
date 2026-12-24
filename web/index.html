@@ -19,6 +19,7 @@
         <p class="label">PIDEGUCI · Preparación física</p>
         <h1 id="principal">Tu camino al 10K</h1>
         <p>Reúne tus entrenamientos y sigue tu evolución hacia las pruebas físicas y los 10 km.</p>
+        <p class="label"><a class="label" href="#pruebas" id="calendario">Pruebas físicas · Mayo y junio (orientativo)</a></p>
         <a class="button" href="#actividad">Importar entrenamientos</a>
       </div>
       <aside class="goal"><span>Objetivo a seis meses</span><strong>10 km</strong><span>50:00 · 5:00 min/km</span><small>Meta optimista, revisable según tu evolución.</small></aside>
@@ -33,7 +34,17 @@
       </div>
       <div class="panel">
         <h3>Importa tus archivos</h3>
-        <p>Garmin Connect: exporta una actividad como <strong>TCX</strong>. En iPhone, exporta los datos desde la app <strong>Salud</strong>, descomprime el ZIP y selecciona <strong>export.xml</strong>. Puedes seleccionar varios archivos a la vez.</p>
+        <div class="scenarios two">
+          <div>
+            <h4>Apple Watch Series 7 · Apple Fitness</h4>
+            <p>Consulta tus entrenamientos en <strong>Fitness</strong> del iPhone. Para importarlos, abre <strong>Salud</strong>, toca tu perfil y exporta todos los datos de salud. Descomprime el ZIP y elige el XML de entrenamientos y salud (<strong>export.xml</strong> o <strong>exportar.xml</strong>).</p>
+          </div>
+          <div>
+            <h4>Garmin Forerunner 235 · Garmin Connect</h4>
+            <p>Sincroniza el reloj con la app Garmin Connect. Abre la actividad en <a href="https://connect.garmin.com/">Garmin Connect web</a>, pulsa el engranaje y elige <strong>Exportar a TCX</strong>.</p>
+          </div>
+        </div>
+        <p>Puedes elegir varios archivos. Si la misma sesión aparece en ambos servicios, impórtala desde uno solo para evitar contarla dos veces.</p>
         <input id="archivos" type="file" accept=".tcx,.xml" multiple aria-label="Seleccionar archivos TCX o XML">
         <p id="aviso" role="status" aria-live="polite"></p>
         <p class="muted">Los archivos se procesan aquí. Se conservan los resúmenes de las sesiones en este navegador. La importación se hace por archivo.</p>
@@ -61,6 +72,13 @@
 
     <section id="pruebas" aria-labelledby="titulo-pruebas">
       <h2 id="titulo-pruebas">Pruebas PIDEGUCI</h2>
+      <div class="panel">
+        <h3 id="periodo">Mayo y junio · Periodo habitual</h3>
+        <p>Usa estos meses como orientación hasta que se publique la convocatoria. Cuando sepas el día exacto, guárdalo en este navegador.</p>
+        <label for="fecha-pruebas">Fecha de las pruebas</label>
+        <input type="date" id="fecha-pruebas">
+        <p id="cuenta" class="emphasis" role="status"></p>
+      </div>
       <div class="scenarios two">
         <article class="panel"><h3>BOE consolidado</h3><p>Art. 15 de la Orden PCI/362/2019, actualización consultada de 28/09/2023.</p><ul><li>R2 · Resistencia, 2.000 m</li><li>V2 · Velocidad, 60 m, o C1 · Coordinación</li><li>P1 · Salto vertical o P3 · Extensiones de brazos</li></ul><a href="https://www.boe.es/buscar/act.php?id=BOE-A-2019-4651#a1-7">Consultar el artículo 15</a></article>
         <article class="panel"><h3>Cambios descritos por IGC</h3><p>Nota sobre el grupo de trabajo de diciembre de 2026.</p><ul><li>R2 · Resistencia, 2.000 m</li><li>C2 · Circuito de agilidad y velocidad</li><li>P1 · Salto vertical o P3 · Extensiones de brazos</li></ul><a href="https://www.igcprofesional.es/2026/12/18/pruebas-fisicas-guardia-civil-c2-ccaceo-ccatceo/">Leer la nota de IGC</a></article>
