@@ -30,7 +30,20 @@
 
     <section id="fuerza" aria-labelledby="titulo-fuerza">
       <h2 id="titulo-fuerza">Mi entrenador</h2>
-      <p>Dos días de fuerza para piernas y cadera, tres salidas y dos días de descanso. El entrenamiento de casa sustituye a la de gimnasio de ese día. Si haces fuerza en casa por la mañana, evita repetirla esa tarde en máquinas.</p>
+      <p>Empieza con fuerza A, marcha y fuerza B en días alternos. Los otros dos días están reservados para recuperar. En la fase de cinco días alternarás fuerza y carrera o marcha. Si ya entrenaste en casa o corriste, esa sesión cuenta.</p>
+      <div class="panel" id="horario">
+        <h3>Mi horario de lunes a viernes</h3>
+        <div class="coach-options">
+          <label>Inicio <input id="inicio-gym" value="09:00" type="time" required></label>
+          <label>Salida del gimnasio <input id="salida-gym" value="10:30" type="time" required></label>
+          <label>Vestuario (min) <input id="margen-gym" value="15" type="number" min="0" max="60" step="1"></label>
+        </div>
+        <label>Fin de la comida del día seleccionado <input id="comida-fin" type="time"></label>
+        <select id="cantidad" aria-label="Tipo de comida"><option value="120">Abundante o sin precisar</option><option value="60">Ligera</option></select>
+        <p id="reloj" role="status" class="emphasis"></p>
+        <p class="muted">Deja al menos 2 h tras una comida abundante y 1 h tras una ligera. Aplica la espera mayor que te indique tu equipo. <a href="https://www.uhsussex.nhs.uk/resources/cardiac-rehabilitation/">Guía de rehabilitación cardíaca del NHS</a>. Sin hora de comida, el horario es orientativo. La hora se borra al cambiar de día o recargar.</p>
+        <label><input id="hecho-fuera" type="checkbox"> Ya he corrido o hecho fuerza hoy. Mostrar recuperación en esta sesión.</label>
+      </div>
       <p class="notice"><strong>Antes de empezar</strong> · Revisa con cardiología qué ejercicio, duración y esfuerzo tienes autorizados. Si notas presión en el pecho, mareo, palpitaciones o falta de aire inusual, para. Ante dolor de pecho, desmayo o dificultad respiratoria intensa, llama al 112.</p>
       <details class="panel" id="ajustes" open>
         <summary>Configurar mi semana</summary>
@@ -44,18 +57,22 @@
         </div>
         <p><label><input id="baseLista" type="checkbox"> Ya camino 30 minutos con comodidad.</label><br>
         <label><input id="fondoListo" type="checkbox"> Ya tolero 30 minutos de trote y 5 km cómodos, con pausas si las necesito.</label></p>
+        <p><label><input id="cinco" type="checkbox"> Ya tolero tres sesiones en días alternos y tengo autorización para pasar a cinco días desde la semana 4.</label></p>
         <label for="lugar">Rutina de fuerza</label>
-        <select id="lugar"><option>Gimnasio</option><option>Casa</option><option>Gimnasio A y casa B</option></select>
+        <select id="lugar"><option>Gimnasio</option><option>Casa</option><option>Gimnasio A y casa B/C</option></select>
         <p><label><input type="checkbox" id="circuito"> Incluir el circuito opcional de agilidad</label></p>
         <p class="muted">Las preferencias, las cargas y las sesiones se guardan en este navegador. Cambiar de navegador o de archivo puede cambiar el historial visible.</p>
       </details>
       <div id="plan">
+        <label for="extra">Fin de semana o festivo · Una sesión opcional</label>
+        <select id="extra"><option value="">Descanso</option><option value="long">Pasar la larga al sábado</option><option value="5">Sábado</option><option value="6">Domingo</option><option value="0">Festivo · lunes</option><option value="1">Festivo · martes</option><option value="2">Festivo · miércoles</option><option value="3">Festivo · jueves</option><option value="4">Festivo · viernes</option></select>
+        <p class="muted">El festivo sustituye a la sesión prevista. Elige descanso o una caminata corta si estás recuperado. Conserva al menos un día libre.</p>
         <div class="week-bar">
           <button id="anterior" aria-label="Semana anterior">←</button>
           <select id="semana" aria-label="Semana del programa"></select>
           <button id="posterior" aria-label="Semana siguiente">→</button>
         </div>
-        <p class="muted">Lunes, miércoles y sábado · Carrera o marcha. Martes y jueves · Fuerza A y B. Viernes y domingo · Descanso.</p>
+        <p id="distribucion" class="muted"></p>
         <p id="enfoque"></p>
         <p id="nivel" class="emphasis"></p>
         <div id="agenda" role="group" aria-label="Sesiones de la semana"></div>
@@ -63,6 +80,7 @@
           <p class="emphasis" id="bloque"></p>
           <h3 id="sesion-titulo" aria-live="polite"></h3>
           <p id="limite" class="notice"></p>
+          <p id="horas" class="emphasis"></p>
           <div id="pasos"></div>
           <div id="registro">
             <p id="previa" class="muted"></p>
@@ -74,12 +92,18 @@
         <p id="balance" role="status"></p>
         <p id="guardado" role="alert"></p>
       </div>
+      <details class="panel"><summary>Fuerza y recuperación · Cómo ajustar la carga</summary>
+        <p>Semanas 1–3 · Una serie por movimiento y dos días de fuerza. En la semana 4 mantén una serie si incorporas la tercera sesión. A partir de la 5, consolida el trabajo antes de añadir una segunda serie. Cada cuarta semana reduce las series.</p>
+        <p>Deja varias repeticiones en reserva y respira sin bloquear el aire. Anota por ejercicio el peso y las repeticiones. Si aumenta el tiempo de carrera, conserva las cargas. Si necesitas más pausas, recorta ejercicios y termina con la vuelta a la calma.</p>
+        <p>Si llegas cansado, dedica el día a descansar. Evita añadir intervalos intensos o series al fallo. Para vigilar la pérdida de grasa, revisa la evolución mensual junto con tus hábitos y fuerza. Acuerda cualquier ajuste de energía o proteína con tu equipo.</p>
+      </details>
+      <details class="panel" id="archivo-anterior" hidden><summary>Registros del plan anterior</summary></details>
       <details class="panel" id="programa">
         <summary>Ver las 26 semanas de carrera · 2.000 m y 10 km</summary>
-        <p>Vista previa del programa si tienes permiso para correr y cumples los requisitos de cada bloque. Si aún estás caminando, tu agenda conserva la marcha. Cada salida incluye además 5–10 minutos suaves al empezar y otros 5–10 al terminar, dentro del tiempo autorizado.</p>
+        <p>Semanas 1–4 de marcha. Después puedes alternar marcha y trote si estás autorizado y caminas 30 minutos con comodidad. Para la fase por distancia necesitas tolerar 5 km y 30 minutos de trote. La tabla muestra el bloque central. Suma 10 minutos para calentar y otros 10 para enfriar. La agenda adapta el trabajo al tiempo disponible.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Semana</th><th>Lunes</th><th>Miércoles</th><th>Sábado</th></tr></thead>
+            <thead><tr><th>Semana</th><th>Martes o miércoles inicial</th><th>Jueves</th></tr></thead>
             <tbody id="progresion"></tbody>
           </table>
         </div>
@@ -88,7 +112,7 @@
         <p>Completa las sesiones dentro de tus límites y revisa cómo te encuentras al día siguiente. Si te cuesta recuperarte, repite el nivel o vuelve al anterior. Ante síntomas, detén la actividad y consulta antes de retomarla. Evita recuperar sesiones perdidas juntando entrenamientos.</p>
         <p>Para ganar músculo, prioriza la técnica y la regularidad. Cuando completes el máximo de repeticiones con margen en dos sesiones de la misma rutina, valora el incremento más pequeño autorizado y vuelve al mínimo de repeticiones. Mantén la carga si subes las series o la carrera esa semana.</p>
         <p>Para seguir el objetivo de peso, revisa cada mes cómo evolucionan la fuerza, la actividad y los hábitos de <a href="#dieta">alimentación</a>. Ajusta la alimentación con tu equipo si pierdes fuerza o empeora la recuperación.</p>
-        <p>Para pasar de caminar a trotar, confirma primero que toleras 30 minutos de marcha cómoda y tienes permiso para correr. Antes del bloque de distancias, consolida 30 minutos de trote y comprueba que toleras 5 km cómodos, con pausas si hacen falta. Si es tu primera vez en un bloque, empieza por su primera semana. En las semanas 15 a 26, el sábado pasa de 5 a 10 km. Los miércoles específicos de 2.000 m sirven para ensayar el reparto del esfuerzo. Si coincide con la semana de pruebas, sustituye el entrenamiento por la prueba autorizada y aplaza la salida larga hasta recuperarte.</p>
+        <p>Para pasar de caminar a trotar, confirma primero que toleras 30 minutos de marcha cómoda y tienes permiso para correr. Antes del bloque de distancias, consolida 30 minutos de trote y comprueba que toleras 5 km cómodos, con pausas si hacen falta. Si es tu primera vez en un bloque, empieza por su primera semana. En semanas de prueba sustituye el rodaje por la prueba autorizada y reduce la carga. Si no cabe el recorrido largo entre semana, trasládalo al sábado en lugar del jueves, deja el viernes libre y respeta el tiempo autorizado. Los 10 km se pueden completar con pausas y sin marca objetivo.</p>
       </details>
       <details class="panel"><summary>Ejercicios y fuentes del plan</summary>
         <p><a href="calistenia-ilustrada.pdf" download>Descargar las fichas ilustradas</a></p>

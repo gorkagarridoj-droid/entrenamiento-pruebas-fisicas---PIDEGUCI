@@ -1,16 +1,11 @@
-// Las tres sesiones se hacen en días alternos. Cada par indica minutos de trote y marcha.
+const walkingWeeks = 4;
 const base = [
   [6, 1, 2], [7, 1, 2], [6, 1.5, 2], [6, 1.5, 2],
   [6, 2, 1.5], [5, 3, 2], [4, 4, 2], [4, 4, 2],
   [3, 6, 2], [2, 10, 3], [2, 12, 2], [1, 25, 0],
   [1, 28, 0], [1, 30, 0],
 ];
-// Lunes y miércoles por tiempo; sábado por distancia, con pausas de marcha.
-const endurance = [
-  [20, 20, 5], [25, 20, 5.5], [25, 20, 6], [20, 20, 5],
-  [25, 25, 6.5], [30, 25, 7], [30, 25, 7.5], [25, 20, 6],
-  [30, 25, 8], [30, 25, 8.5], [30, 20, 9], [20, 15, 10],
-];
+const endurance = [5, 5.5, 6, 6.5, 7, 8, 9, 10];
 const gymA = [
   ['Prensa sentada', 'Apoya la espalda y la pelvis. Empuja con todo el pie y mantén las rodillas alineadas, sin bloquearlas.'],
   ['Remo sentado', 'Lleva los codos hacia las costillas. Vuelve despacio sin balancearte.'],
@@ -45,7 +40,7 @@ const homeB = [
 const get = id => document.getElementById(id);
 const weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const key = 'gestion-fitness.entrenador.v1';
-const options = ['paseo', 'pesas', 'trote', 'giros', 'cardio', 'circuito', 'baseLista', 'fondoListo'];
+const options = ['paseo', 'pesas', 'trote', 'giros', 'cardio', 'circuito', 'baseLista', 'fondoListo', 'cinco'];
 let state = { week: 1, place: 0, log: {} };
 try {
   const saved = JSON.parse(localStorage.getItem(key));
@@ -62,73 +57,128 @@ function saveCoach() {
   }
 }
 
-function strength(week, second, home, agility) {
+const gymC = [
+  ['Sentarse y levantarse', 'Banco alto y estable. Empuja con ambos pies y espira al subir.'],
+  ['Remo con apoyo de pecho', 'Mantén el pecho apoyado y acerca los codos a las costillas.'],
+  ['Extensión de cadera con apoyo', 'Lleva el talón atrás sin arquear la espalda.', true],
+  ['Flexión en pared', 'Acerca el cuerpo en bloque y suelta el aire al empujar.'],
+  ['Gemelos con apoyo', 'Con apoyo estable, eleva y baja los talones despacio.'],
+];
+
+function finish() {
+  return ['Vuelta a la calma · 10 min', 'Camina cada vez más despacio. Conserva este tiempo aunque llegues tarde.'];
+}
+
+function strength(week, index, home, agility) {
   const easy = week % 4 === 0 || week === 26;
-  const sets = week <= 2 || easy ? 1 : 2;
-  const exercises = home ? (second ? homeB : homeA) : (second ? gymB : gymA);
-  const steps = home
-    ? [['Inicio · 5 min', 'Marcha suave en el sitio, movilidad de tobillos y círculos pequeños de hombros. Usa una silla firme y una goma en buen estado.']]
-    : [['Bicicleta o elíptica · hasta 20–30 min', 'Solo si ya toleras ese tiempo. Empieza muy suave, mantén una conversación y acorta el cardio si te resta fuerza para las piernas.'],
-       ['Máquinas · hasta 50 min con pausas', 'Dedica unos minutos a ajustar los apoyos y ensayar el recorrido sin carga. Termina antes si has completado la ficha.']];
-  if (agility) {
-    steps.push(['Agilidad opcional · 2 recorridos', 'Sustituye el último ejercicio. En suelo libre y seco, coloca tres conos separados 3 m. Camina en zigzag con giros amplios y vuelve recto. Descansa 2 min entre pasadas. Es práctica técnica, sin crono ni esprint.']);
-  }
+  const sets = week <= 4 || easy || index === 2 ? 1 : 2;
+  const exercises = (home ? [homeA, homeB, gymC] : [gymA, gymB, gymC])[index];
+  const steps = [['Inicio · 10 min', home ? 'Marcha suave en el sitio y movilidad de tobillos y hombros.' : 'Bici o elíptica suave. Aumenta el paso poco a poco, siempre a ritmo de conversación.']];
+  if (agility) steps.push(['Agilidad · 2 pasadas', 'Sustituye el último ejercicio. Camina entre tres conos separados 3 m, con giros amplios. Vuelve recto. Descansa dos minutos. Sin crono.']);
   const work = agility ? exercises.slice(0, -1) : exercises;
   work.forEach(([name, cue, unilateral], i) => {
-    const count = home && i >= 3 ? 1 : sets;
-    steps.push([name + ' · ' + count + ' × ' + (week <= 2 || easy ? '8' : '8–12') + (unilateral ? ' por lado' : ''), cue]);
+    const count = home || i >= 4 ? 1 : sets;
+    steps.push([name + ' · ' + count + ' × ' + (sets === 1 ? '8' : '8–12') + (unilateral ? ' por lado' : ''), cue]);
   });
-  steps.push(['Vuelta a la calma · 5 min', 'Reduce el ritmo poco a poco con marcha suave. Si necesitas más tiempo, acorta el bloque central.']);
+  const label = ['A', 'B', 'C'][index];
   return {
-    title: (home ? 'Casa' : 'Gimnasio') + (second ? ' B · Cadera y cadena posterior' : ' A · Piernas y glúteos'),
-    short: (home ? 'Casa' : 'Fuerza') + (second ? ' B' : ' A'),
-    guide: (home ? 'Hasta 25 min. Reserva 15 min para los ejercicios. ' : '') +
-      'Carga ligera, con varias repeticiones en reserva. Suelta el aire al hacer fuerza. Descansa 90–120 s entre series y ejercicios, o más si lo necesitas. Si falta tiempo, omite los últimos ejercicios.',
-    steps,
+    title: (home ? 'Casa' : 'Gimnasio') + ' ' + label + ' · ' + ['Piernas, empuje y remo', 'Cadera, espalda y pecho', 'Cuerpo completo ligero'][index],
+    short: (home ? 'Casa' : 'Fuerza') + ' ' + label,
+    guide: 'Carga ligera. Reserva varias repeticiones, suelta el aire al hacer fuerza y descansa 90–120 s o más si hace falta. Si se agota el bloque, omite los ejercicios restantes. En casa usa una silla estable y una goma bien anclada.',
+    steps: [...steps, finish()], home, strength: true,
   };
 }
 
-function aerobic(week, slot, walking) {
-  const start = ['Inicio · 5–10 min', 'Camina en llano y aumenta el paso gradualmente.'];
-  const finish = ['Vuelta a la calma · 5–10 min', 'Camina cada vez más despacio. Incluye estas dos fases en tu límite total de tiempo.'];
-  const guide = 'Mantén un esfuerzo cómodo que te permita hablar con frases completas. Respeta el límite pautado aunque falten metros o minutos.';
-  let title, short, work;
-  if (walking) {
-    const minutes = [10, 15, 20, 25, 30][Math.min(week - 1, 4)];
-    title = 'Marcha en llano';
+function aerobic(week, long, walking) {
+  let short, title, block, minutes;
+  const guide = 'En llano, a ritmo de conversación. Respeta el tiempo y esfuerzo autorizados. Si te cuesta hablar, baja el ritmo.';
+  if (walking || week <= 4) {
+    minutes = [10, 15, 20, 25, 30][Math.min(week - 1, 4)];
     short = 'Marcha';
-    work = ['Caminar · hasta ' + minutes + ' min', 'Mantén el paso cómodo. Si ya llegas al límite de duración con el calentamiento y la vuelta a la calma, omite el tramo central.'];
-  } else if (week <= base.length) {
-    const [times, run, walk] = base[week - 1];
-    title = walk ? 'Alternar trote y marcha' : 'Carrera continua suave';
+    title = 'Marcha en llano';
+    block = ['Caminar · hasta ' + minutes + ' min', 'Paso cómodo, sin pendiente. Acorta el tramo si lo necesitas.'];
+  } else if (week <= 18) {
+    const [times, run, walk] = base[week - 5];
+    minutes = times * (run + walk);
     short = walk ? 'Trote' : 'Continua';
-    work = [walk ? times + ' veces · ' + String(run).replace('.', ',') + ' min de trote y ' + String(walk).replace('.', ',') + ' min de marcha' : run + ' min seguidos',
-      'En terreno llano, sin buscar marca. Si necesitas caminar, hazlo. Repite esta semana antes de alargar el trote.'];
+    title = walk ? 'Alternar trote y marcha' : 'Carrera continua suave';
+    const min = n => String(n).replace('.', ',') + ' min';
+    block = [walk ? times + ' veces · ' + min(run) + ' de trote y ' + min(walk) + ' de marcha' : min(run) + ' seguidos',
+      'Si necesitas andar más tiempo, repite el nivel antes de avanzar. Evita acelerar para terminar.'];
+  } else if (long) {
+    short = String(endurance[week - 19]).replace('.', ',') + ' km';
+    title = 'Salida larga · hasta ' + short;
+    minutes = 55;
+    block = [title, 'Alterna con marcha. Gira a mitad del tiempo disponible y termina al alcanzar la distancia o el límite de tiempo, lo que ocurra primero.'];
+  } else if ([19, 21, 23, 25].includes(week)) {
+    short = '2.000 m';
+    title = 'Resistencia · 2.000 m';
+    minutes = 25;
+    block = ['5 vueltas de 400 m · máximo 25 min', 'Primera vuelta muy suave, tres vueltas iguales y última sin acelerar. Anota los parciales. Sin prueba máxima.'];
   } else {
-    const [monday, wednesday, km] = endurance[week - base.length - 1];
-    if (slot === 2) {
-      short = String(km).replace('.', ',') + ' km';
-      title = 'Salida larga · ' + short;
-      work = ['Hasta ' + short + ' a ritmo cómodo', 'Alterna con marcha cuando haga falta. Elige un recorrido con puntos de regreso y acorta la salida si agotas el tiempo autorizado.'];
-    } else if (slot === 1 && week >= 17 && week <= 24 && week % 4 !== 0) {
-      short = '2.000 m';
-      title = 'Resistencia · 2.000 m';
-      work = ['5 vueltas de 400 m o 2 km medidos', 'Primera vuelta muy cómoda, tres vueltas iguales y última sin acelerar. Registra el tiempo al pasar cada vuelta. Termina a los ' + wednesday + ' min aunque falte distancia. Esta sesión sustituye al rodaje del miércoles.'];
-    } else {
-      short = 'Rodaje';
-      title = 'Carrera continua · ' + (slot === 0 ? monday : wednesday) + ' min';
-      work = ['Rodaje fácil', 'Mantén un ritmo uniforme, con zancada cómoda. Camina si pierdes la capacidad de conversar.'];
-    }
+    short = 'Rodaje';
+    title = 'Carrera continua suave';
+    minutes = week === 26 ? 15 : 20;
+    block = [minutes + ' min a ritmo cómodo', 'Camina si necesitas una pausa.'];
   }
-  return { title, short, guide, steps: [start, work, finish] };
+  return { title, short, guide, steps: [['Inicio · 10 min', 'Camina suave y aumenta el paso gradualmente.'], block, finish()], minutes };
 }
 
+function recovery(optional) {
+  return {
+    title: optional ? 'Opcional · Paseo o descanso' : 'Recuperación',
+    short: optional ? 'Opcional' : 'Recuperar',
+    guide: 'Descansa si estás fatigado. Si tienes permiso y te encuentras bien, puedes caminar en llano 10 min muy suaves, 5 min cómodos y 10 min cada vez más despacio. También puedes revisar tus fichas de movilidad. Sin pesas ni series extra.',
+    steps: [], rest: true,
+  };
+}
+
+const clock = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+function timeWindow(day = selected) {
+  const start = get('inicio-gym').valueAsNumber / 60000;
+  const exit = get('salida-gym').valueAsNumber / 60000;
+  const margin = get('margen-gym').valueAsNumber;
+  const lunch = day === selected ? get('comida-fin').valueAsNumber / 60000 : NaN;
+  const ready = Number.isFinite(lunch) ? lunch + Number(get('cantidad').value) : start;
+  const begin = Math.max(start, ready);
+  const end = exit - margin;
+  const valid = [start, exit, margin].every(Number.isInteger) && exit > start && get('margen-gym').validity.valid;
+  return { begin, end, exit, valid, available: valid ? Math.max(0, end - begin) : 0 };
+}
+
+function timed(session, day) {
+  if (session.rest) return session;
+  if (day > 4) {
+    session.guide += ' Reserva un máximo de 75 min en total, con los 20 min de inicio y vuelta a la calma incluidos. Acorta el recorrido según tus límites.';
+    return session;
+  }
+  const { begin, end, available } = timeWindow(day);
+  if (available < (session.strength ? 35 : 25)) {
+    return { short: 'Aplazar', title: 'Aplaza la sesión', guide: 'Falta tiempo para completar el inicio, el trabajo y la vuelta a la calma. Descansa hoy sin juntar dos sesiones mañana.', steps: [], rest: true };
+  }
+  const extra = session.strength && !session.home && state.week >= 5 && state.week % 4 !== 0 && state.week !== 26 && available >= 60;
+  if (extra) session.steps.splice(1, 0, ['Cardio adicional · 10 min', 'Solo si ya toleras 20 minutos en total. Omítelo si te resta fuerza para las piernas.']);
+  const warm = extra ? 20 : 10;
+  const cap = session.strength ? (session.home ? 15 : 45) : session.minutes;
+  const work = Math.min(available - warm - 10, cap);
+  if (!session.strength && work < cap) {
+    session.steps[1] = ['Marcha suave · ' + work + ' min', 'Hoy el bloque completo no cabe. Mantén la marcha y repite el nivel en la siguiente salida.'];
+    session.short = 'Marcha';
+    session.title = 'Marcha corta por tiempo disponible';
+  }
+  const stop = begin + warm + work;
+  session.hours = clock(begin) + ' inicio · ' + clock(begin + warm) + (session.strength ? ' fuerza' : ' bloque central') +
+    ' · ' + clock(stop) + ' vuelta a la calma · ' + clock(stop + 10) + ' fin';
+  session.guide += ' Bloque central de hasta ' + work + ' min con pausas incluidas. Termina antes de las ' + clock(end) + '.';
+  return session;
+}
 const weekSelect = get('semana');
 const dayButtons = weekdays.map((name, day) => {
   const button = document.createElement('button');
   button.append(document.createElement('span'), document.createElement('strong'));
   button.firstChild.textContent = name;
   button.addEventListener('click', () => {
+    if (day !== selected) get('comida-fin').value = '';
     selected = day;
     renderCoach();
   });
@@ -136,59 +186,81 @@ const dayButtons = weekdays.map((name, day) => {
   return button;
 });
 let selected = (new Date().getDay() + 6) % 7;
-const entry = () => state.log[state.week + '-' + selected] || {};
+// Las notas del programa anterior siguen disponibles sin contar las sesiones dos veces.
+const slotKey = (week, day) => 'laboral-' + week + '-' + day;
+const entry = () => state.log[slotKey(state.week, selected)] || {};
+const expanded = () => state.week >= 4 && state.cinco;
 
 function walkingOnly() {
-  return !state.paseo || !state.trote || !state.baseLista || (state.week > base.length && !state.fondoListo);
+  return state.week <= walkingWeeks || !expanded() || !state.paseo || !state.trote || !state.baseLista || (state.week > 18 && !state.fondoListo);
 }
 
 function getSession(day) {
   const w = state.week;
-  if (day === 4 || day === 6) {
-    return { title: 'Descanso', short: 'Descanso', guide: 'Deja que se recuperen las piernas. Revisa las notas de la última sesión y prepara el material del próximo día.', steps: [], rest: true };
+  if (state.outside?.[slotKey(w, day)]) return { ...recovery(false), short: 'Ya entrené', guide: 'La sesión de casa o carrera cuenta como trabajo del día. Descansa y evita repetir la carga.' };
+  if (day <= 4 && timeWindow(day).available < 25) {
+    return { short: 'Aplazar', title: 'Sin tiempo disponible', guide: 'Descansa. No juntes dos sesiones mañana.', steps: [], rest: true };
   }
-  if (day === 1 || day === 3) {
-    const second = day === 3;
-    const home = state.place === 1 || (state.place === 2 && second);
-    const agility = w !== 26 && state.circuito && state.giros && state.paseo && second && w >= 5 && w % 4 !== 0;
-    const session = strength(w, second, home, agility);
-    session.allowed = state.pesas && state.paseo && (home || state.cardio);
-    if (agility) session.short += ' + circuito';
-    return session;
+  if (state.extras?.[state.week] === String(day)) return recovery(true);
+  if (state.extras?.[state.week] === 'long' && expanded() && w > 18 && !walkingOnly()) {
+    if (day === 5) {
+      const run = aerobic(w, true, false);
+      run.allowed = state.paseo;
+      return run;
+    }
+    if (day === 3 || day === 4) return recovery(false);
   }
-  const session = aerobic(w, [0, 2, 5].indexOf(day), walkingOnly());
-  session.allowed = state.paseo;
-  return session;
+  if (day > 4 || (!expanded() && day % 2)) return recovery(false);
+  if (day === 1 || day === 3 || (!expanded() && day === 2)) {
+    const run = aerobic(w, day === 3, walkingOnly());
+    run.allowed = state.paseo;
+    return timed(run, day);
+  }
+  const index = day === 4 && !expanded() ? 1 : day / 2;
+  const home = state.place === 1 || (state.place === 2 && index !== 0);
+  const agility = index === 1 && state.circuito && state.giros && state.paseo && w >= 5 && w % 4 !== 0 && w !== 26;
+  const session = strength(w, index, home, agility);
+  session.allowed = state.pesas && state.paseo && (home || state.cardio);
+  if (agility) session.short += ' + circuito';
+  return timed(session, day);
 }
 
 function renderCoach() {
   const w = state.week;
+  get('extra').value = state.extras?.[w] || '';
   const walking = walkingOnly();
-  const phase = walking ? 'Marcha' : w <= 8 ? 'Caminar y correr' : w <= base.length ? 'Carrera continua' : 'Resistencia';
-  get('fase').textContent = phase;
+  const schedule = timeWindow();
+  get('reloj').textContent = selected > 4 ? 'Fin de semana · Horario libre. Respeta las pausas tras comer.' : !schedule.valid ? 'Revisa el inicio, la salida y el margen.' :
+    (schedule.available ? clock(schedule.begin) + '–' + clock(schedule.end) + ' · ' + schedule.available + ' min disponibles' : 'Sin tiempo disponible') + ' · Salida ' + clock(schedule.exit);
+  get('hecho-fuera').checked = !!state.outside?.[slotKey(w, selected)];
+  get('fase').textContent = walking ? 'Marcha' : w <= 18 ? 'Trote progresivo' : 'Resistencia';
   get('nivel').textContent = !state.paseo ? 'Vista previa · Configura tus actividades antes de entrenar.' :
-    walking && w > base.length ? 'Mantén la marcha. Si empiezas a trotar, vuelve a la semana 1. Para trabajar distancias revisa los requisitos de la semana 15.' :
-    w === 1 ? 'Empieza con una sola serie por ejercicio. El objetivo es aprender el movimiento.' :
-    w === 15 ? 'Primer bloque por distancia. Revisa antes si toleras los 5 km y el tiempo total de la sesión.' :
-    'Revisa tu recuperación y la carga anterior antes de avanzar.';
+    w <= 4 ? 'Adaptación · Camina antes de introducir el trote.' :
+    walking ? 'Mantén la marcha. Cuando cumplas los requisitos, empieza el trote en la semana 5 y las distancias en la 19.' :
+    'Repite el nivel si te cuesta recuperarte. No aumentes carga y distancia a la vez.';
   get('semana-actual').textContent = 'Semana ' + w;
   weekSelect.value = w;
   get('anterior').disabled = w === 1;
-  get('posterior').disabled = w === base.length + endurance.length;
-  get('enfoque').textContent = (walking
-    ? 'Tres salidas a pie. Revisa los requisitos para iniciar el siguiente bloque en «Configurar mi semana».'
-    : w <= base.length ? 'Tres salidas suaves. Aumenta el tiempo de trote antes de pensar en el ritmo.'
-    : 'Dos rodajes cortos y una salida larga. Prioriza completar la distancia con margen.') +
-    (w % 4 === 0 || w === 26 ? ' Semana de descarga en fuerza.' : '') +
-    (state.circuito && !(state.giros && state.paseo) ? ' Circuito pendiente de autorización.' : '');
+  get('posterior').disabled = w === 26;
+  get('distribucion').textContent = expanded()
+    ? 'Lunes A · Martes cardio · Miércoles B · Jueves cardio · Viernes C ligera.'
+    : 'Lunes A · Martes recuperación · Miércoles marcha · Jueves recuperación · Viernes B.';
+  get('enfoque').textContent = (w % 4 === 0 || w === 26 ? 'Semana de descarga en fuerza. ' : '') +
+    (w >= 4 && !expanded() ? 'Mantén tres días hasta tolerarlos y tener autorización para ampliar. ' : '') +
+    (state.circuito && !(state.giros && state.paseo) ? 'Circuito pendiente de autorización.' : '');
+  if (state.extras?.[state.week] === 'long') {
+    get('distribucion').textContent += expanded() && w > 18 && !walking
+      ? ' Esta semana descansan jueves y viernes. La distancia del jueves pasa al sábado, sin horario laboral.'
+      : ' Traslado al sábado disponible desde la semana 19 al cumplir los requisitos de distancia.';
+  }
   const sessions = weekdays.map((name, i) => getSession(i));
   let done = 0;
   let planned = 0;
   dayButtons.forEach((button, i) => {
     const session = sessions[i];
-    const completed = state.log[w + '-' + i]?.done;
+    const completed = state.log[slotKey(w, i)]?.done;
     if (!session.rest && session.allowed) planned++;
-    if (completed) done++;
+    if (completed && session.allowed) done++;
     button.lastChild.textContent = (completed ? '✓ ' : '') + session.short;
     button.setAttribute('aria-pressed', String(i === selected));
   });
@@ -210,6 +282,7 @@ function renderCoach() {
     item.append(heading, document.createElement('br'), cue);
     list.append(item);
   }
+  get('horas').textContent = session.hours || '';
   get('pasos').replaceChildren(intro, list);
   get('registro').hidden = session.rest;
   get('hecha').checked = !!entry().done;
@@ -218,23 +291,58 @@ function renderCoach() {
     : ' Sesión completada';
   get('hecha').disabled = !session.allowed && !entry().done;
   get('apunte').value = entry().note || '';
-  const previous = state.log[(w - 1) + '-' + selected];
+  const previous = state.log[slotKey(w - 1, selected)];
   get('previa').textContent = previous?.note ? 'Tu nota de la semana anterior · ' + previous.note : '';
   get('balance').textContent = planned && done >= planned
     ? 'Revisa la recuperación antes de cambiar de semana. Si has completado solo una parte del programa, repite el nivel antes de añadir la otra.'
     : 'Puedes volver a cualquier semana para consultar tus registros. El programa solo avanza cuando tú cambias de semana.';
 }
 
-for (let i = 1; i <= base.length + endurance.length; i++) {
+for (let i = 1; i <= 26; i++) {
   weekSelect.add(new Option('Semana ' + i + ' de 26', i));
   const row = get('progresion').insertRow();
   const heading = document.createElement('th');
   heading.scope = 'row';
   heading.textContent = i;
   row.append(heading);
-  for (const slot of [0, 1, 2]) {
-    const run = aerobic(i, slot, false);
-    row.insertCell().textContent = i <= base.length ? run.steps[1][0] : run.title;
+  for (const long of [false, true]) {
+    const run = aerobic(i, long, false);
+    row.insertCell().textContent = i <= 3 && long ? 'Recuperación' : i <= 18 ? run.steps[1][0] : run.title;
+  }
+}
+
+for (const id of ['inicio-gym', 'salida-gym', 'margen-gym']) {
+  const input = get(id);
+  input.value = state[id] ?? input.defaultValue;
+  input.onchange = () => {
+    state[id] = input.value;
+    saveCoach();
+    renderCoach();
+  };
+}
+
+get('extra').onchange = () => {
+  state.extras ??= {};
+  state.extras[state.week] = get('extra').value;
+  saveCoach();
+  renderCoach();
+};
+get('cantidad').onchange = renderCoach;
+get('comida-fin').onchange = renderCoach;
+get('hecho-fuera').onchange = () => {
+  state.outside ??= {};
+  state.outside[slotKey(state.week, selected)] = get('hecho-fuera').checked;
+  saveCoach();
+  renderCoach();
+};
+const old = Object.entries(state.log).filter(([id]) => /^\d+-\d$/.test(id));
+if (old.length) {
+  get('archivo-anterior').hidden = false;
+  for (const [id, record] of old) {
+    const [week, day] = id.split('-');
+    const line = document.createElement('p');
+    line.textContent = 'Semana ' + week + ' · ' + weekdays[day] + ' · ' + (record.done ? '✓ ' : '') + (record.session || '') + ' ' + record.note;
+    get('archivo-anterior').append(line);
   }
 }
 get('ajustes').open = !state.paseo;
@@ -247,6 +355,7 @@ get('ajustes').addEventListener('change', () => {
   renderCoach();
 });
 function selectWeek(week) {
+  get('comida-fin').value = '';
   state.week = week;
   saveCoach();
   renderCoach();
@@ -255,7 +364,7 @@ weekSelect.onchange = () => selectWeek(Number(weekSelect.value));
 get('anterior').onclick = () => selectWeek(state.week - 1);
 get('posterior').onclick = () => selectWeek(state.week + 1);
 function recordSession() {
-  state.log[state.week + '-' + selected] = {
+  state.log[slotKey(state.week, selected)] = {
     done: get('hecha').checked,
     session: entry().done ? entry().session : get('sesion-titulo').textContent,
     note: get('apunte').value,
