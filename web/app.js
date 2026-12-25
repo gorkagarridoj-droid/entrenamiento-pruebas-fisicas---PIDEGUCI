@@ -346,7 +346,9 @@ async function archive(action, value) {
 
 const fmt = n => n.toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const pace = (seconds, meters) => seconds > 0 && meters > 0 ? duration(1000 * seconds / meters) + ' /km' : '—';
-const localDay = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+function localDay(date = new Date()) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 const value = (node, tag) => finite(node.querySelector(tag)?.textContent ?? null);
 
 function distance(a, b) {
@@ -606,9 +608,13 @@ function library(run) {
   const find = sel => root.querySelector(sel);
   const form = find('form'), picker = find('select'), result = find('.result'), message = find('.feedback');
   const field = name => form.elements.namedItem(name);
+  const submit = form.querySelector('button.primary');
+  let useRouteDate = false, importBatch;
+  field('date').oninput = () => { useRouteDate = false; };
   let entries = [], current, pending = [], urls = [];
   const create = root.querySelector('.primary');
   function display(item) {
+    importBatch = null;
     current = item;
     urls.forEach(url=>URL.revokeObjectURL(url));
     urls = [];
@@ -661,6 +667,11 @@ function library(run) {
     });
   }
   function start(item, fromHistory) {
+    if (form.inert) return;
+    importBatch = null;
+    field('files').disabled = false;
+    submit.disabled = false;
+    useRouteDate = !item && !fromHistory;
     form.reset();
     form.dataset.id = item?.id || '';
     field('title').value = item?.title || '';
@@ -668,8 +679,7 @@ function library(run) {
     field('date').value = item?.date || localDay();
     if (fromHistory) {
       field('title').value = fromHistory.sport + ' · ' + fromHistory.source;
-      const sessionDay = new Date(fromHistory.timestamp);
-      field('date').value = new Date(+sessionDay - sessionDay.getTimezoneOffset()*60000).toISOString().slice(0,10);
+      field('date').value = localDay(new Date(fromHistory.timestamp));
       field('notes').value = 'Sesión importada · ' + duration(fromHistory.seconds) +
         (fromHistory.meters ? ' · ' + fmt(fromHistory.meters) + ' m' : '') +
         (fromHistory.bpm ? ' · ' + Math.round(fromHistory.bpm) + ' lpm' : '');
@@ -691,18 +701,36 @@ function library(run) {
   field('files').onchange = async () => {
     const files = [...field('files').files];
     field('files').value = '';
-    for (const file of files) {
-      if (/\.txt$/i.test(file.name)) field('notes').value += '\n' + await file.text();
-      else pending.push(file);
+    importBatch = files;
+    submit.disabled = true;
+    field('files').disabled = true;
+    try {
+      for (const file of files) {
+        if (/\.txt$/i.test(file.name)) {
+          const text = await file.text();
+          if (importBatch !== files) return;
+          field('notes').value += '\n' + text;
+        } else pending.push(file);
+      }
+      uploads();
+    } catch {
+      if (importBatch === files) message.textContent = 'No se pudo leer el archivo de texto.';
+    } finally {
+      if (importBatch === files) {
+        importBatch = null;
+        submit.disabled = false;
+        field('files').disabled = false;
+      }
     }
-    uploads();
   };
   picker.onchange = () => display(entries.find(x=>x.id===picker.value));
   create.onclick = () => start();
   find('.cancel').onclick = () => {result.hidden = false; display(current); message.textContent = '';};
   form.onsubmit = async ev => {
     ev.preventDefault();
-    const submit = form.querySelector('button.primary');
+    if (submit.disabled) return;
+    form.inert = true;
+    find('.cancel').disabled = true;
     submit.disabled = true;
     try {
       const entry = { id: form.dataset.id || crypto.randomUUID(), kind, date: field('date').value,
@@ -720,9 +748,8 @@ function library(run) {
         if (gps.length + Number(!!entry.coords) > 1) throw Error('Usa un solo trazado por ficha.');
         if (gps.length) {
           entry.route = parseRoute(await gps[0].text());
-          if (!form.dataset.id && entry.date === localDay() && entry.route.first) {
-            const start = new Date(entry.route.first);
-            entry.date = new Date(+start - start.getTimezoneOffset()*60000).toISOString().slice(0,10);
+          if (useRouteDate && entry.route.first != null) {
+            entry.date = localDay(new Date(entry.route.first));
           }
         }
         if (entry.coords) {
@@ -744,7 +771,11 @@ function library(run) {
       message.textContent = 'Guardado en este navegador.';
     } catch (e) {
       message.textContent = e.name === 'QuotaExceededError' ? 'Espacio insuficiente. Conserva una copia de los archivos.' : e.message;
-    } finally { submit.disabled = false; }
+    } finally {
+      form.inert = false;
+      find('.cancel').disabled = false;
+      submit.disabled = false;
+    }
   };
   display();
   archive('getAll').then(items=>{
