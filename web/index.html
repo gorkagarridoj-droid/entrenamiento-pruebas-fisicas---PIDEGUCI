@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Gestión Fitness · PIDEGUCI</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#fuerza"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#143d34"/><path d="M5 19h6l4-9 5 16 4-10 2 3h5" fill="none" stroke="#caff81" stroke-width="2.7" stroke-linejoin="round"/></svg>Gestión Fitness</a>
+    <nav aria-label="Secciones">
+      <a href="#fuerza">Entrenador</a><a href="#actividad">Actividad</a><a href="#rutas">Rutas y series</a>
+      <a href="#pruebas">Pruebas</a><a href="#estiramientos">Estiramientos</a><a href="#dieta">Dieta</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="principal">
+      <div>
+        <p class="label">ENTRENAMIENTO &nbsp; / &nbsp; 26 SEMANAS</p>
+        <h1 id="principal">Tu plan semanal</h1>
+        <p>Fuerza, carrera y recuperación para los 2.000 m y el 10K.</p>
+        <p><a class="label" href="#pruebas" id="calendario">Pruebas físicas</a></p>
+        <a class="button" href="#plan">Ver sesión ↓</a> <a class="hero-link" href="#rutas">Analizar carrera ↗</a>
+      </div>
+      <svg class="terrain" viewBox="0 0 560 300" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+        <defs><path id="curva" d="M-50 180 Q110 60 160 110 T300 90 S450 -60 630 35"/></defs>
+        <g fill="none" stroke="#92ca9e" stroke-opacity=".33"><use href="#curva" y="-130"/><use href="#curva" y="-119"/><use href="#curva" y="-108"/><use href="#curva" y="-97"/><use href="#curva" y="-86"/><use href="#curva" y="-75"/><use href="#curva" y="-64"/><use href="#curva" y="-53"/><use href="#curva" y="-42"/><use href="#curva" y="-31"/><use href="#curva" y="-20"/><use href="#curva" y="-9"/><use href="#curva" y="2"/><use href="#curva" y="13"/><use href="#curva" y="24"/><use href="#curva" y="35"/><use href="#curva" y="46"/><use href="#curva" y="57"/><use href="#curva" y="68"/><use href="#curva" y="79"/><use href="#curva" y="90"/><use href="#curva" y="101"/><use href="#curva" y="112"/><use href="#curva" y="123"/><use href="#curva" y="134"/><use href="#curva" y="145"/><use href="#curva" y="156"/><use href="#curva" y="167"/><use href="#curva" y="178"/><use href="#curva" y="189"/><use href="#curva" y="200"/><use href="#curva" y="211"/><use href="#curva" y="222"/><use href="#curva" y="233"/><use href="#curva" y="244"/><use href="#curva" y="255"/><use href="#curva" y="266"/><use href="#curva" y="277"/><use href="#curva" y="288"/><use href="#curva" y="299"/><use href="#curva" y="310"/><use href="#curva" y="321"/></g>
+        <path d="M60 282 Q185 220 181 174 T264 170 Q325 205 379 121 T525 36" stroke="#c9fc85" stroke-width="4" fill="none"/>
+        <g fill="#c9fc85" stroke="#123b33" stroke-width="4"><circle cx="60" cy="282" r="8"/><circle cx="525" cy="36" r="8"/></g>
+      </svg>
+      <aside class="goal"><span id="fase">Plan semanal</span><strong id="semana-actual"></strong><span id="siguiente"></span><small id="avance"></small></aside>
+    </section>
+
+    <section id="fuerza" aria-labelledby="titulo-fuerza">
+      <h2 id="titulo-fuerza">Mi entrenador</h2>
+      <p>Empieza con fuerza A, marcha y fuerza B en días alternos. Los otros dos días están reservados para recuperar. En la fase de cinco días alternarás fuerza y carrera o marcha. Si ya entrenaste en casa o corriste, esa sesión cuenta.</p>
+      <details class="panel" id="horario">
+        <summary>Horario y recuperación</summary>
+        <div class="coach-options">
+          <label>Inicio <input id="inicio-gym" value="09:00" type="time" required></label>
+          <label>Salida del gimnasio <input id="salida-gym" value="10:30" type="time" required></label>
+          <label>Vestuario (min) <input id="margen-gym" value="15" type="number" min="0" max="60" step="1"></label>
+        </div>
+        <label>Fin de la comida del día seleccionado <input id="comida-fin" type="time"></label>
+        <select id="cantidad" aria-label="Tipo de comida"><option value="120">Abundante o sin precisar</option><option value="60">Ligera</option></select>
+        <p id="reloj" role="status" class="emphasis"></p>
+        <p class="muted">Deja al menos 2 h tras una comida abundante y 1 h tras una ligera. Aplica la espera mayor que te indique tu equipo. <a href="https://www.uhsussex.nhs.uk/resources/cardiac-rehabilitation/">Guía de rehabilitación cardíaca del NHS</a>. Sin hora de comida, el horario es orientativo. La hora se borra al cambiar de día o recargar.</p>
+        <label><input id="hecho-fuera" type="checkbox"> Ya he corrido o hecho fuerza hoy. Mostrar recuperación en esta sesión.</label>
+      </details>
+      <p class="notice"><strong>Antes de empezar</strong> · Revisa con cardiología qué ejercicio, duración y esfuerzo tienes autorizados. Si notas presión en el pecho, mareo, palpitaciones o falta de aire inusual, para. Ante dolor de pecho, desmayo o dificultad respiratoria intensa, llama al 112.</p>
+      <details class="panel" id="ajustes">
+        <summary>Configurar mi semana</summary>
+        <p>Marca solo actividades autorizadas por tu equipo sanitario. Puedes consultar el plan completo en modo de lectura.</p>
+        <div class="coach-options">
+          <label><input id="paseo" type="checkbox"> Caminar</label>
+          <label><input id="pesas" type="checkbox"> Fuerza</label>
+          <label><input id="trote" type="checkbox"> Trote suave</label>
+          <label><input id="cardio" type="checkbox"> Bici o elíptica</label>
+          <label><input id="giros" type="checkbox"> Cambios de dirección</label>
+        </div>
+        <p><label><input id="baseLista" type="checkbox"> Ya camino 30 minutos con comodidad.</label><br>
+        <label><input id="fondoListo" type="checkbox"> Ya tolero 30 minutos de trote y 5 km cómodos, con pausas si las necesito.</label></p>
+        <p><label><input id="cinco" type="checkbox"> Ya tolero tres sesiones en días alternos y tengo autorización para pasar a cinco días desde la semana 4.</label></p>
+        <label for="lugar">Rutina de fuerza</label>
+        <select id="lugar"><option>Gimnasio</option><option>Casa</option><option>Gimnasio A y casa B/C</option></select>
+        <p><label><input type="checkbox" id="circuito"> Incluir el circuito opcional de agilidad</label></p>
+        <p class="muted">Las preferencias, las cargas y las sesiones se guardan en este navegador. Cambiar de navegador o de archivo puede cambiar el historial visible.</p>
+      </details>
+      <div id="plan">
+        <label for="extra">Fin de semana o festivo · Una sesión opcional</label>
+        <select id="extra"><option value="">Descanso</option><option value="long">Pasar la larga al sábado</option><option value="5">Sábado</option><option value="6">Domingo</option><option value="0">Festivo · lunes</option><option value="1">Festivo · martes</option><option value="2">Festivo · miércoles</option><option value="3">Festivo · jueves</option><option value="4">Festivo · viernes</option></select>
+        <p class="muted">El festivo sustituye a la sesión prevista. Elige descanso o una caminata corta si estás recuperado. Conserva al menos un día libre.</p>
+        <div class="week-bar">
+          <button id="anterior" aria-label="Semana anterior">←</button>
+          <select id="semana" aria-label="Semana del programa"></select>
+          <button id="posterior" aria-label="Semana siguiente">→</button>
+        </div>
+        <p id="distribucion" class="muted"></p>
+        <p id="enfoque"></p>
+        <p id="nivel" class="emphasis"></p>
+        <div id="agenda" role="group" aria-label="Sesiones de la semana"></div>
+        <article class="panel" aria-labelledby="sesion-titulo">
+          <p class="emphasis" id="bloque"></p>
+          <h3 id="sesion-titulo" aria-live="polite"></h3>
+          <p id="limite" class="notice"></p>
+          <p id="horas" class="emphasis"></p>
+          <details id="guia-series" class="panel" hidden>
+            <summary>Cómo registrar las series y ajustar el peso</summary>
+            <p>Usa siempre la misma máquina y el mismo ajuste. Escribe 0 kg si trabajas con tu peso corporal. Registra las repeticiones por lado en ejercicios unilaterales. Marca la sesión completada para que sirva de referencia.</p>
+            <p>Configura el salto mínimo de la máquina y el peso máximo autorizado para ese ejercicio. Solo se valora subir tras dos sesiones completas con el mismo peso, todas las series en el máximo de repeticiones y margen de esfuerzo. Si cambias de máquina, revisa las equivalencias antes de usar la referencia.</p>
+            <p>Series y sensaciones se guardan en este navegador. Las imágenes son fotogramas o portadas de YouTube. Al pulsarlas se abre la demostración en otra pestaña. Las máquinas de tu gimnasio pueden variar.</p>
+          </details>
+          <div id="pasos"></div>
+          <div id="registro">
+            <p id="previa" class="muted"></p>
+            <label for="apunte" class="emphasis">Mi registro</label>
+            <textarea id="apunte" autocomplete="off" rows="2" maxlength="400" placeholder="Carga, repeticiones, distancia y cómo te has recuperado"></textarea>
+            <label><input type="checkbox" id="hecha"> Sesión completada</label>
+          </div>
+        </article>
+        <p id="balance" role="status"></p>
+        <p id="guardado" role="alert"></p>
+      </div>
+      <details class="panel"><summary>Fuerza y recuperación · Cómo ajustar la carga</summary>
+        <p>Semanas 1–3 · Una serie por movimiento y dos días de fuerza. En la semana 4 mantén una serie si incorporas la tercera sesión. A partir de la 5, consolida el trabajo antes de añadir una segunda serie. Cada cuarta semana reduce las series.</p>
+        <p>Deja varias repeticiones en reserva y respira sin bloquear el aire. Anota por ejercicio el peso y las repeticiones. Si aumenta el tiempo de carrera, conserva las cargas. Si necesitas más pausas, recorta ejercicios y termina con la vuelta a la calma.</p>
+        <p>Si llegas cansado, dedica el día a descansar. Evita añadir intervalos intensos o series al fallo. Para vigilar la pérdida de grasa, revisa la evolución mensual junto con tus hábitos y fuerza. Acuerda cualquier ajuste de energía o proteína con tu equipo.</p>
+      </details>
+      <details class="panel" id="archivo-anterior" hidden><summary>Registros del plan anterior</summary></details>
+      <details class="panel" id="programa">
+        <summary>Ver las 26 semanas de carrera · 2.000 m y 10 km</summary>
+        <p>Semanas 1–4 de marcha. Después puedes alternar marcha y trote si estás autorizado y caminas 30 minutos con comodidad. Para la fase por distancia necesitas tolerar 5 km y 30 minutos de trote. La tabla muestra el bloque central. Suma 10 minutos para calentar y otros 10 para enfriar. La agenda adapta el trabajo al tiempo disponible.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Semana</th><th>Martes o miércoles inicial</th><th>Jueves</th></tr></thead>
+            <tbody id="progresion"></tbody>
+          </table>
+        </div>
+      </details>
+      <details class="panel"><summary>Cómo progresar y cuándo repetir una semana</summary>
+        <p>Completa las sesiones dentro de tus límites y revisa cómo te encuentras al día siguiente. Si te cuesta recuperarte, repite el nivel o vuelve al anterior. Ante síntomas, detén la actividad y consulta antes de retomarla. Evita recuperar sesiones perdidas juntando entrenamientos.</p>
+        <p>Para ganar músculo, prioriza la técnica y la regularidad. Cuando completes el máximo de repeticiones con margen en dos sesiones de la misma rutina, valora el incremento más pequeño autorizado y vuelve al mínimo de repeticiones. Mantén la carga si subes las series o la carrera esa semana.</p>
+        <p>Para seguir el objetivo de peso, revisa cada mes cómo evolucionan la fuerza, la actividad y los hábitos de <a href="#dieta">alimentación</a>. Ajusta la alimentación con tu equipo si pierdes fuerza o empeora la recuperación.</p>
+        <p>Para pasar de caminar a trotar, confirma primero que toleras 30 minutos de marcha cómoda y tienes permiso para correr. Antes del bloque de distancias, consolida 30 minutos de trote y comprueba que toleras 5 km cómodos, con pausas si hacen falta. Si es tu primera vez en un bloque, empieza por su primera semana. En semanas de prueba sustituye el rodaje por la prueba autorizada y reduce la carga. Si no cabe el recorrido largo entre semana, trasládalo al sábado en lugar del jueves, deja el viernes libre y respeta el tiempo autorizado. Los 10 km se pueden completar con pausas y sin marca objetivo.</p>
+      </details>
+      <details class="panel"><summary>Ejercicios y fuentes del plan</summary>
+        <p><a href="calistenia-ilustrada.pdf" download>Descargar las fichas ilustradas</a></p>
+        <ul>
+          <li><a href="https://www.uhsussex.nhs.uk/resources/cardiac-rehabilitation/">Rehabilitación cardíaca · NHS Sussex</a> y <a href="https://www.heart.org/en/health-topics/cardiac-rehab/getting-physically-active/develop-a-physical-activity-plan-for-you">plan individual · American Heart Association</a></li>
+          <li><a href="https://acsm.org/resistance-training-guidelines-update-2026/">Fuerza · ACSM</a> y <a href="https://www.nhs.uk/live-well/exercise/strength-exercises/">ejercicios en casa · NHS</a></li>
+          <li>Máquinas de Mayo Clinic · <a href="https://www.mayoclinic.org/healthy-lifestyle/fitness/multimedia/leg-press/vid-20084684">Prensa</a> · <a href="https://www.mayoclinic.org/healthy-lifestyle/fitness/multimedia/seated-hamstring-curl/vid-20084685">Flexión de rodilla</a> · <a href="https://www.mayoclinic.org/healthy-lifestyle/fitness/multimedia/seated-row/vid-20084688">Remo</a></li>
+          <li><a href="https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan/">Alternar carrera y caminata · NHS</a> y <a href="#pruebas">normativa de las pruebas</a></li>
+        </ul>
+        <p>La distribución semanal es una propuesta para revisar con tu equipo. La aplicación no calcula un límite cardíaco ni certifica la aptitud para las pruebas.</p>
+      </details>
+    </section>
+
+    <section id="actividad" aria-labelledby="titulo-actividad">
+      <h2 id="titulo-actividad">Actividad</h2>
+      <p><a class="button" href="#rutas">Añadir ruta o analizar series ↗</a></p>
+      <div class="metrics">
+        <div><span>Sesiones importadas</span><strong id="sesiones">0</strong></div>
+        <div><span>Distancia registrada</span><strong id="distancia">—</strong></div>
+        <div><span>Tiempo de actividad</span><strong id="tiempo">—</strong></div>
+      </div>
+      <div class="panel">
+        <h3>Importa tus archivos</h3>
+        <div class="scenarios two">
+          <div>
+            <h4>Apple Watch Series 7 · Apple Fitness</h4>
+            <p>Consulta tus entrenamientos en <strong>Fitness</strong> del iPhone. Para importarlos, abre <strong>Salud</strong>, toca tu perfil y exporta todos los datos de salud. Descomprime el ZIP y elige el XML de entrenamientos y salud (<strong>export.xml</strong> o <strong>exportar.xml</strong>).</p>
+          </div>
+          <div>
+            <h4>Garmin Forerunner 235 · Garmin Connect</h4>
+            <p>Sincroniza el reloj con la app Garmin Connect. Abre la actividad en <a href="https://connect.garmin.com/">Garmin Connect web</a>, pulsa el engranaje y elige <strong>Exportar a TCX</strong>.</p>
+          </div>
+        </div>
+        <p>Puedes elegir varios archivos. Si la misma sesión aparece en ambos servicios, impórtala desde uno solo para evitar contarla dos veces.</p>
+        <input id="archivos" type="file" accept=".tcx,.xml" multiple aria-label="Seleccionar archivos TCX o XML">
+        <p id="aviso" role="status" aria-live="polite"></p>
+        <p class="muted">Los archivos se procesan aquí. Se conservan los resúmenes de las sesiones en este navegador. La importación se hace por archivo.</p>
+      </div>
+      <div class="panel">
+        <h3>Historial</h3>
+        <p id="vacio">Añade un archivo para ver tus primeras sesiones.</p>
+        <div id="tabla" class="table-wrap" hidden>
+          <table><thead><tr><th>Fecha</th><th>Actividad</th><th>Distancia</th><th>Tiempo</th><th>Ritmo*</th><th>Pulso medio</th><th>Origen</th><th>Ficha</th></tr></thead><tbody id="historial"></tbody></table>
+        </div>
+        <p id="nota-ritmo" class="muted" hidden>* Ritmo calculado con la duración y la distancia informadas por el archivo. Puede diferir del ritmo en movimiento del reloj.</p>
+      </div>
+    </section>
+
+    <section id="rutas" aria-labelledby="run-title">
+      <h2 id="run-title">Rutas y series</h2>
+      <p>Analiza el ritmo por kilómetro, compara repeticiones y revisa cómo evoluciona el pulso.</p>
+      <div id="run-library"></div>
+    </section>
+    <section id="pruebas" aria-labelledby="titulo-pruebas">
+      <h2 id="titulo-pruebas">Pruebas PIDEGUCI</h2>
+      <div class="panel">
+        <h3 id="periodo">Mayo y junio · Periodo habitual</h3>
+        <p>Usa estos meses como orientación hasta que se publique la convocatoria. Cuando sepas el día exacto, guárdalo en este navegador.</p>
+        <label for="fecha-pruebas">Fecha de las pruebas</label>
+        <input type="date" id="fecha-pruebas">
+        <p id="cuenta" class="emphasis" role="status"></p>
+      </div>
+      <div class="scenarios two">
+        <article class="panel"><h3>BOE consolidado</h3><p>Art. 15 de la Orden PCI/362/2019, actualización consultada de 28/09/2023.</p><ul><li>R2 · Resistencia, 2.000 m</li><li>V2 · Velocidad, 60 m, o C1 · Coordinación</li><li>P1 · Salto vertical o P3 · Extensiones de brazos</li></ul><a href="https://www.boe.es/buscar/act.php?id=BOE-A-2019-4651#a1-7">Consultar el artículo 15</a></article>
+        <article class="panel"><h3>Cambios descritos por IGC</h3><p>Nota sobre el grupo de trabajo de diciembre de 2026.</p><ul><li>R2 · Resistencia, 2.000 m</li><li>C2 · Circuito de agilidad y velocidad</li><li>P1 · Salto vertical o P3 · Extensiones de brazos</li></ul><a href="https://www.igcprofesional.es/2026/12/18/pruebas-fisicas-guardia-civil-c2-ccaceo-ccatceo/">Leer la nota de IGC</a></article>
+      </div>
+      <p>La convocatoria concreta determina qué pruebas y marcas te corresponden. La calificación queda pendiente de contrastarla con tu convocatoria y tramo.</p>
+    </section>
+
+    <section id="estiramientos" aria-labelledby="titulo-estiramientos">
+      <h2 id="titulo-estiramientos">Estiramientos</h2>
+      <div class="panel" id="importar-fichas">
+        <label for="fichas" class="emphasis">Abrir mis estiramientos y mi dieta</label>
+        <p>Selecciona tu archivo de fichas JSON. Se lee en este dispositivo y se cierra al recargar la página.</p>
+        <input type="file" id="fichas" accept=".json">
+        <p role="status" id="error-fichas"></p>
+      </div>
+      <div id="rutinas" class="scenarios two"></div>
+    </section>
+
+    <section id="dieta" aria-labelledby="titulo-dieta">
+      <h2 id="titulo-dieta">Mis dietas</h2>
+      <p>Guarda planes por fecha o consulta tu <a href="#menu-semanal">menú semanal</a> de las fichas locales.</p>
+      <div id="diet-library"></div>
+      <h3>Menú semanal</h3>
+      <p id="sin-menu"><a href="#importar-fichas">Abrir mis fichas locales</a> para consultar el menú por día.</p>
+      <div id="menu-semanal" hidden>
+        <label for="dia">Día de la semana</label>
+        <select id="dia"></select>
+        <div id="comidas" class="panel" aria-live="polite"></div>
+        <div id="notas-dieta"></div>
+      </div>
+      <details class="panel"><summary>Alimentación y peso</summary><p>Prioriza comidas regulares, verduras, fruta, legumbres, cereales integrales y fuentes de proteína. Valora con tu equipo un objetivo gradual de peso y confirma si tienes indicaciones sobre sal o líquidos.</p></details>
+    </section>
+  </main>
+  <footer>Gestión Fitness · PIDEGUCI</footer>
+  <script type="module" src="coach.js"></script>
+</body>
+</html>
