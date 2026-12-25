@@ -522,7 +522,7 @@ function analysis(rows) {
 }
 function addInterval(container, data = {}) {
   const row = el('div',null,'interval');
-  row.innerHTML = `<label>Tipo<select name="kind"><option>Serie</option><option>Recuperación</option><option>Calentamiento</option><option>Vuelta a la calma</option></select></label>
+  row.innerHTML = `<label>Tipo<select name="kind"><option>Serie</option><option>Recuperación</option><option>Calentamiento</option><option>Vuelta a la calma</option><option>Resumen</option></select></label>
     <label>Metros<input type="number" min="0" step="any" name="meters" required placeholder="400"></label>
     <label>Tiempo<input name="time" required inputmode="text" placeholder="1:45" pattern="([0-9]+:)?[0-9]+:[0-5][0-9]([.,][0-9]{1,2})?"></label>
     <label>Pulso medio<input name="bpm" min="1" type="number" placeholder="lpm"></label>
@@ -530,6 +530,10 @@ function addInterval(container, data = {}) {
   row.querySelector('button').onclick = () => row.remove();
   row.querySelector('select').value = data.type || 'Serie';
   for (const input of row.querySelectorAll('input')) input.value = data[input.name] ?? '';
+  if (data.details) {
+    row.dataset.details = data.details;
+    row.append(el('small',data.details,'source-row'));
+  }
   container.append(row);
 }
 
@@ -558,15 +562,18 @@ function showDocument(file, url) {
 function report(entry) {
   const view = el('div');
   const route = entry.route;
-  const manual = entry.intervals;
-  const meters = manual.length ? manual.reduce((s,r)=>s+r.meters,0) : route?.meters;
-  const seconds = manual.length ? manual.reduce((s,r)=>s+r.seconds,0) : route?.seconds;
+  const summary = entry.intervals.find(r=>r.type==='Resumen');
+  const manual = entry.intervals.filter(r=>r.type!=='Resumen');
+  if (summary) view.append(el('h3','Resumen de actividad'),el('p',summary.details || 'Actividad completa'));
+
+  const meters = summary ? summary.meters : manual.length ? manual.reduce((s,r)=>s+r.meters,0) : route?.meters;
+  const seconds = summary ? summary.seconds : manual.length ? manual.reduce((s,r)=>s+r.seconds,0) : route?.seconds;
   const measured = manual.length && manual.every(r=>r.bpm);
-  const mean = measured ? manual.reduce((s,r)=>s+r.seconds*r.bpm,0)/seconds : manual.length ? null : route?.bpm;
+  const mean = summary ? summary.bpm : measured ? manual.reduce((s,r)=>s+r.seconds*r.bpm,0)/seconds : manual.length ? null : route?.bpm;
   if (meters || seconds) {
     const stats = el('div',null,'metrics');
     for (const [label, result] of [['Distancia',meters ? fmt(meters/1000)+' km':'—'],['Tiempo',seconds ? duration(seconds):'—'],
-      ['Ritmo medio',pace(seconds,meters)],['Velocidad',meters && seconds ? fmt(3.6*meters/seconds)+' km/h':'—'],
+      [summary?'Ritmo calculado':'Ritmo medio',pace(seconds,meters)],['Velocidad',meters && seconds ? fmt(3.6*meters/seconds)+' km/h':'—'],
       ['Pulso medio',mean ? Math.round(mean)+' lpm':'—'],['Ascenso GPS',route?.ascent != null ? route.ascent+' m':'—']]) {
       const card = el('div');
       card.append(el('span',label),el('strong',result));
@@ -580,8 +587,9 @@ function report(entry) {
     view.append(el('h3',name),analysis(rows));
   }
   if (route) view.append(el('p','Los parciales usan la distancia GPS y el tiempo entre puntos de cada segmento. El reloj puede descontar pausas. El desnivel suma subidas sin filtrar.','muted'));
-  if (manual.length && route) view.append(el('p','Los totales usan los tramos escritos. El recorrido y las vueltas del archivo se muestran por separado.','muted'));
-  if (!route && !manual.length) view.append(el('p','Para calcular ritmos, edita la ficha y anota los tramos o añade un GPX o TCX.'));
+  if (summary) view.append(el('p','Los totales proceden del resumen. El ritmo calculado puede variar por redondeo o pausas. Los parciales se analizan aparte.','muted'));
+  if (!summary && manual.length && route) view.append(el('p','Los totales usan los tramos escritos. El recorrido y las vueltas del archivo se muestran por separado.','muted'));
+  if (!summary && !route && !manual.length) view.append(el('p','Para calcular ritmos, edita la ficha y anota los tramos o añade un GPX o TCX.'));
   return view;
 }
 
@@ -634,21 +642,43 @@ async function readScreenshot(file) {
   canvas.width = Math.round(image.width*scale);
   canvas.height = Math.round(image.height*scale);
   const ctx = canvas.getContext('2d',{willReadFrequently:true});
-  ctx.fillStyle = 'white';
-  ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.drawImage(image,0,0,canvas.width,canvas.height);
   image.close();
   const pixels = ctx.getImageData(0,0,canvas.width,canvas.height);
   const data = pixels.data;
+  // Fondo oscuro para los textos blancos de las tarjetas transparentes.
   let dark = 0;
+  for (let i=0;i<data.length;i+=4) {
+    if (!data[i+3]) data[i]=data[i+1]=data[i+2]=0;
+    data[i+3]=255;
+  }
   for(let i=0;i<data.length;i+=40) if(data[i]+data[i+1]+data[i+2]<380) dark++;
   const inverse = dark > data.length/80;
   for(let i=0;i<data.length;i+=4) {
-    const light = (data[i]+data[i+1]+data[i+2])/3;
+    const light = inverse ? Math.max(data[i],data[i+1],data[i+2]) : (data[i]+data[i+1]+data[i+2])/3;
     const level = Math.max(0,Math.min(255,((inverse ? 255-light : light)-110)*2+90));
     data[i]=data[i+1]=data[i+2]=level;
   }
   ctx.putImageData(pixels,0,0);
+  // Los puntos guía de Strava se confunden con dígitos. Borra solo las secuencias regulares.
+  ctx.fillStyle = 'white';
+  const w = canvas.width;
+  for (let y=0;y<canvas.height;y++) {
+    let last = 0, gap = 0, count = 0, start = 0;
+    for (let x=1;x<w;x++) {
+      const i = 4*(y*w+x);
+      if (data[i]>100 || data[i-4]<=100) continue;
+      const step = x-last;
+      if (step>=w/100 && step<=w/35 && Math.abs(step-gap)<=2) {
+        if (++count>=9) ctx.fillRect(start-1,y-1,x-start+Math.ceil(step*.55),3);
+      } else {
+        count=0;
+        start=last;
+      }
+      gap=step;
+      last=x;
+    }
+  }
   const blob = await new Promise(resolve=>canvas.toBlob(resolve));
   resources ??= Promise.all(ocrAssets.map(loadAsset)).catch(e=>{resources=null; throw e;});
   const [engine,language] = await resources;
@@ -723,6 +753,54 @@ function readSplits(text) {
   return {rows,skipped};
 }
 
+// Tarjetas compartidas en español. Un total nunca cuenta como serie.
+function readSummary(text) {
+  const clean = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/(\d),(\d)/g,'$1.$2');
+  const strava = /strava|pasos.*\d+[\s\S]*tiempo.*min/.test(clean);
+  const apple = /duracion del entreno|apple watch/.test(clean);
+  const garmin = /tiempo total\s+velocidad media/.test(clean);
+  if (!strava && !apple && !garmin) return null;
+  const km = clean.match(/(\d+(?:\.\d+)?)\s*km\b(?!\s*\/)/)?.[1];
+  const meters = Math.round(Number(km)*1000);
+  let time, bpm = '', date;
+  const details = [];
+  if (strava) {
+    details.push('Strava');
+    const t = clean.match(/tiempo[^\d\n]*(?:(\d+)\s*h\s*)?(\d+)\s*min\s*(\d{1,2})\s*s/);
+    if (t && +t[3]<60) time = duration(Number(t[1] || 0)*3600 + +t[2]*60 + +t[3]);
+    else time = clean.match(/tiempo[^\d\n]*((?:\d+:)?\d+:[0-5]\d)/)?.[1];
+    const steps = clean.match(/pasos[^\d\n]*([\d.]+)/)?.[1];
+    if (steps) details.push(steps+' pasos');
+  } else if (garmin) {
+    details.push('Garmin Connect');
+    time = clean.match(/((?:\d+:)?\d+:[0-5]\d)\s+\d+(?:\.\d+)?\s*km\/h/)?.[1];
+    const pair = clean.match(/(\d+)\s*m\s+(\d+)\s+ascenso total/);
+    if (pair) details.push(pair[1]+' m de ascenso',pair[2]+' kcal');
+  } else {
+    details.push('Apple Fitness');
+    time = clean.match(/duracion del entreno\s+distancia\s+((?:\d+:)?\d+:[0-5]\d)/)?.[1];
+    bpm = clean.match(/cardiaca media\s+(\d{2,3})\s*lpm/)?.[1] || '';
+    const kcal = clean.match(/(\d+)\s*kcal\s+(\d+)\s*kcal/);
+    if (kcal) details.push(kcal[1]+' kcal activas',kcal[2]+' kcal totales');
+    const pace = clean.match(/(\d+)['′:]\s*(\d{2})["″]*\s*\/km/);
+    if (pace) details.push('Ritmo del reloj '+pace[1]+':'+pace[2]+' /km');
+  }
+  if (!(meters > 0 && meters <= 100000 && time)) return null;
+  const climb = clean.match(/desnivel(?: ritmo medio)?[^\d]*?(\d+)\s*m\b/);
+  if (climb) details.push(climb[1]+' m de desnivel');
+  if (strava) {
+    const kcal = clean.match(/(\d+)\s*kcal/);
+    if (kcal) details.push(kcal[1]+' kcal');
+  }
+  const stamp = clean.match(/\b(\d{1,2}) (?:de )?([a-z]{3})[a-z]* (?:de )?(\d{4})\b/);
+  if (stamp) {
+    const month = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ').indexOf(stamp[2])+1;
+    if (month) date = stamp[3]+'-'+String(month).padStart(2,'0')+'-'+stamp[1].padStart(2,'0');
+  }
+  return {type:'Resumen',meters,time,bpm,date,details:details.join(' · ')};
+}
+
+
 function attachReader(form, container) {
   const box = form.querySelector('.ocr');
   const status = box.querySelector('[role=status]');
@@ -734,41 +812,57 @@ function attachReader(form, container) {
   const isImage = file => file.type.startsWith('image/') || /\.(heic|png|jpe?g|webp)$/i.test(file.name);
   const rowsFromScan = () => [...container.querySelectorAll('[data-scan]')];
   function appendRows(text) {
-    const {rows, skipped} = readSplits(text);
+    const summary = readSummary(text);
+    const {rows, skipped} = summary ? {rows:[summary],skipped:[]} : readSplits(text);
+    if (summary?.date && !form.dataset.id && !container.children.length && !form.elements.date.dataset.edited) {
+      const field = form.elements.date;
+      const previous = field.value;
+      field.value = summary.date;
+      if (!field.value) field.value = previous;
+    }
     for (const data of rows) {
       addInterval(container, data);
       const line = container.lastElementChild;
       line.dataset.scan = 'true';
-      line.append(el('small',data.raw,'source-row'));
+      if (data.raw) line.append(el('small',data.raw,'source-row'));
     }
     if (skipped.length) review.open = true;
     showEfforts();
     return rows.length;
   }
+  function advice() {
+    const n = [...container.querySelectorAll('select')].filter(s=>s.value==='Resumen').length;
+    if (n>1) return 'Hay varios resúmenes. Guarda cada actividad en una ficha distinta.';
+    if (n) return 'Resumen detectado. Comprueba la fecha y las cifras. Para comparar series añade la tabla de parciales.';
+    return '';
+  }
   function propose(text) {
     rowsFromScan().forEach(line=>line.remove());
-    const count = appendRows(text);
-    status.textContent = count ?
+    const count = text.split(/\n---\n/).reduce((n,part)=>n+appendRows(part),0);
+    status.textContent = advice() || (count ?
       count+' tramos detectados. Revisa los valores con la captura antes de guardar.' + (review.open ? ' Hay filas dudosas en el texto leído.' : '') :
-      'No se encontró una tabla con tiempos y distancias. Recorta la captura para incluir los parciales y sus encabezados o pega el texto reconocido.';
+      'No se encontró una tabla con tiempos y distancias. Recorta la captura para incluir los parciales y sus encabezados o pega el texto reconocido.');
     review.open = true;
   }
   box.querySelector('button').onclick = () => propose(fields.value);
   const preview = el('div',null,'ocr-summary');
   box.append(preview);
   function showEfforts() {
-    const rows = [...container.children].map(line => {
+    const all = [...container.children].map(line => {
       const [type,meters,time] = line.querySelectorAll('select,input');
       if (!time.value || !time.validity.valid || !meters.validity.valid) return null;
       const seconds = time.value.replace(',', '.').split(':').reduce((n,v)=>n*60+Number(v),0);
       return {type:type.value,meters:meters.valueAsNumber,seconds};
-    }).filter(row => row?.type === 'Serie' && row.seconds > 0 && row.meters > 0);
+    }).filter(row => row?.seconds > 0 && row.meters > 0);
     preview.replaceChildren();
+    const summary = all.filter(r=>r.type==='Resumen');
+    if (summary.length>1) return;
+    const rows = summary.length ? summary : all.filter(r=>r.type==='Serie');
     if (!rows.length) return;
     const total = rows.reduce((n,r)=>n+r.meters,0);
     const seconds = rows.reduce((n,r)=>n+r.seconds,0);
     const best = rows.reduce((a,b)=>a.seconds/a.meters <= b.seconds/b.meters ? a : b);
-    for (const [label, result] of [['Trabajo',fmt(total)+' m'],['Ritmo de series',pace(seconds,total)],['Mejor serie',pace(best.seconds,best.meters)]]) {
+    for (const [label, result] of summary.length ? [['Distancia',fmt(total/1000)+' km'],['Tiempo',duration(seconds)],['Ritmo calculado',pace(seconds,total)]] : [['Trabajo',fmt(total)+' m'],['Ritmo de series',pace(seconds,total)],['Mejor serie',pace(best.seconds,best.meters)]]) {
       const cell = el('div');
       cell.append(el('small',label),el('strong',result));
       preview.append(cell);
@@ -780,6 +874,7 @@ function attachReader(form, container) {
   function clear() {
     active = null;
     fields.value = status.textContent = '';
+    delete form.elements.date.dataset.edited;
     seen.clear();
     preview.replaceChildren();
     review.open = false;
@@ -796,7 +891,7 @@ function attachReader(form, container) {
       try {
         const text = await readScreenshot(file);
         if (token !== active) return;
-        fields.value += (fields.value ? '\n' : '') + text;
+        fields.value += (fields.value ? '\n---\n' : '') + text;
         seen.add(identity(file));
         added += appendRows(text);
       } catch {
@@ -807,8 +902,8 @@ function attachReader(form, container) {
     if (token !== active) return;
     if (!added || failed.length) review.open = true;
     const caution = review.open && added ? ' Hay posibles filas sin interpretar. Comprueba el texto leído.' : '';
-    status.textContent = (added ? added + ' tramos leídos. Revisa las filas y elimina solapamientos antes de guardar.' :
-      'Sin filas nuevas. Usa una captura de parciales con distancia y tiempo visibles. También puedes pegar el texto de la imagen.') +
+    status.textContent = (advice() || (added ? added + ' tramos leídos. Revisa las filas y elimina solapamientos antes de guardar.' :
+      'Sin filas nuevas. Usa una captura de parciales con distancia y tiempo visibles. También puedes pegar el texto de la imagen.')) +
       caution + (failed.length ? ' No se pudo leer: ' + failed.join(', ') + '. Prueba PNG o JPG, o usa Texto en Vivo del Mac.' : '');
   }
   return {clear, process, isImage};
@@ -826,12 +921,12 @@ function library(run) {
       <div class="uploads"></div>
       <label>${run ? 'Notas del entrenamiento' : 'Texto de la dieta'}<textarea rows="4" name="notes" placeholder="${run?'Sensaciones, terreno, indicaciones…':'Pega o escribe aquí el plan de alimentación…'}"></textarea></label>
       ${run ? `<div class="ocr">
-        <p>Adjunta una captura de <strong>Garmin Connect o Apple Fitness</strong> con las vueltas o los intervalos visibles. También puedes pegar la imagen con ⌘V. Para el mapa, usa GPX o TCX.</p>
+        <p>Adjunta una captura de <strong>Strava, Garmin Connect o Apple Fitness</strong>. Usa una ficha por actividad. El resumen aporta los totales y la tabla de vueltas permite comparar series. También puedes pegar la imagen con ⌘V. Para el mapa, usa GPX o TCX.</p>
         <small>La lectura es local. Con el HTML personal funciona sin conexión. Revisa las filas de tiempo y distancia, especialmente las que se repiten entre dos capturas.</small>
         <p class="ocr-status" role="status" aria-live="polite"></p>
         <details><summary>Revisar texto leído o pegar una tabla</summary>
           <label>Texto de la captura<textarea rows="6" placeholder="Serie 1   0,40 km   1:48   4:30 /km"></textarea></label>
-          <button type="button">Extraer series del texto</button>
+          <button type="button">Leer resumen o series</button>
           <p>Se reemplazan las filas detectadas y se conservan las manuales. Las distancias sin unidad necesitan el encabezado en km o m.</p>
         </details>
       </div>
@@ -849,7 +944,7 @@ function library(run) {
   const submit = form.querySelector('button.primary');
   const reader = run ? attachReader(form,find('.intervals')) : null;
   let useRouteDate = false, importBatch;
-  field('date').oninput = () => { useRouteDate = false; };
+  field('date').oninput = () => { field('date').dataset.edited = 'true'; useRouteDate = false; };
   let entries = [], current, pending = [], urls = [];
   const create = root.querySelector('.primary');
   function display(item) {
@@ -1007,8 +1102,11 @@ function library(run) {
           const [kind,meters,time,bpm] = line.querySelectorAll('select,input');
           const seconds = time.value.replace(',', '.').split(':').reduce((n,v)=>n*60+Number(v),0);
           if (!(seconds > 0 && seconds < 86400)) throw Error('Revisa el tiempo de cada serie.');
-          return { type:kind.value, meters:meters.valueAsNumber, time:time.value, seconds, bpm:bpm.valueAsNumber || null };
+          return { type:kind.value, details:kind.value==='Resumen' ? line.dataset.details : undefined, meters:meters.valueAsNumber, time:time.value, seconds, bpm:bpm.valueAsNumber || null };
         });
+        const summaries = entry.intervals.filter(r=>r.type==='Resumen');
+        if (summaries.length>1) throw Error('Guarda cada resumen en una ficha distinta para no sumar actividades.');
+        if (summaries.length && !summaries[0].meters) throw Error('Revisa la distancia total.');
         entry.coords = field('coords').value.trim();
         const gps = pending.filter(f=>/\.(gpx|tcx)$/i.test(f.name));
         if (gps.length + Number(!!entry.coords) > 1) throw Error('Usa un solo trazado por ficha.');
