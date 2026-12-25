@@ -1,0 +1,21 @@
+# Fichas, conversaciones y registros de uso local
+*.heic
+*.HEIC
+*.jpg
+*.jpeg
+*.png
+*.fit
+*.tcx
+*.gpx
+*.xml
+*.json
+*.csv
+*.zip
+*.pdf
+!web/*.pdf
+/Gestion-Fitness-local/
+/Gestion-Fitness.html
+/Conversacion-*.md
+.env
+.env.*
+.DS_Store

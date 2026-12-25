@@ -3,18 +3,20 @@ Preparación pruebas físicas GC
 
 ## Gestión Fitness
 
-Aplicación web para preparar las pruebas PIDEGUCI y seguir la evolución hacia un 10K. Incluye tres escenarios a seis meses, fichas de fuerza y un historial que calcula duración, distancia, ritmo y pulso medio cuando constan en la exportación.
+Aplicación para programar sesiones de fuerza en casa y en gimnasio, marcha y carrera. El entrenador permite revisar 26 semanas, elegir el lugar, consultar cada ejercicio y registrar el trabajo en el navegador. La progresión se selecciona manualmente.
 
-### Conversación de referencia
+### Código y datos locales
 
-[Chat compartido sobre Gestión Fitness](https://chatgpt.com/s/cx_6b2d5387338c8191b4f3ecc3927d8216)
+Clona la rama `codex/gestion-fitness` con GitHub Desktop en una carpeta de desarrollo fuera de las carpetas sincronizadas. También puedes abrir la URL del repositorio en otro equipo y seleccionar esa rama al clonar. Las actualizaciones del código llegan al pulsar **Fetch origin** y **Pull origin**.
+
+Guarda tus archivos privados fuera del repositorio y de la carpeta que sirve la web. Las fichas JSON se abren desde Estiramientos. La configuración, notas, sesiones, fecha de pruebas y resúmenes importados se guardan en el almacenamiento local del navegador. Cambiar de perfil, dirección, puerto o equipo puede dar acceso a otro historial. Conserva los archivos de origen en una copia privada. El historial del navegador puede borrarse al limpiar sus datos.
 
 ### Abrir la aplicación
 
 Desde la carpeta del repositorio:
 
 ```bash
-python3 -m http.server 3000 --directory web
+python3 -m http.server 3000 --bind 127.0.0.1 --directory web
 ```
 
 Abre http://localhost:3000 para usarla. Las fichas se pueden descargar desde la sección de casa y gimnasio.

@@ -59,3 +59,29 @@ details img { display: block; max-width: 100%; margin-block: 1rem; }
   #comidas dl { grid-template-columns: 1fr; gap: .25rem; }
   #comidas dd + dt { margin-top: .75rem; }
 }
+
+#fuerza :is(button, select, textarea) { font: inherit; color: var(--ink); background: white; border: 1px solid var(--edge); border-radius: 10px; padding: .65rem .85rem; }
+#fuerza :is(select, button, label) { cursor: pointer; }
+#fuerza select { max-width: 100%; }
+#fuerza button:disabled { opacity: .5; cursor: default; }
+#fuerza :is(button, select):focus-visible { outline: 3px solid #428459; outline-offset: 3px; }
+#fuerza details[open] summary { margin-bottom: 1rem; }
+#fuerza input { accent-color: var(--green); width: 1.1rem; height: 1.1rem; vertical-align: middle; }
+.coach-options, .week-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block: 1rem; }
+#agenda { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .4rem; }
+#agenda button { display: grid; justify-items: start; gap: .3rem; padding: .8rem .6rem; text-align: left; }
+#agenda span { font-size: .85rem; }
+#agenda button[aria-pressed=true] { background: #103c2f; color: #daffad; }
+#agenda button:hover { border-color: var(--green); }
+#plan article { border-top: 4px solid var(--green); }
+#sesion-titulo { font-size: clamp(1.3rem, 3vw, 2rem); line-height: 1.2; }
+#pasos ol { list-style: decimal-leading-zero; padding-left: 2rem; }
+#pasos li { padding: .75rem .4rem; border-top: 1px solid var(--edge); }
+#pasos li::marker { color: var(--green); font-weight: 700; }
+#registro textarea { display: block; width: 100%; margin-block: .5rem; resize: vertical; }
+#limite[hidden], #registro[hidden], #previa:empty, #guardado:empty { display: none; }
+@media (max-width: 870px) {
+  #agenda { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #agenda button { font-size: .85rem; padding: .5rem .3rem; overflow-wrap: anywhere; }
+  #agenda span { font-size: .76rem; }
+}
