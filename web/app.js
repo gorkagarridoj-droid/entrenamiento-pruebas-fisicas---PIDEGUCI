@@ -222,6 +222,7 @@ byId('archivos').addEventListener('change', async (event) => {
     }
     if (!storageAvailable) messages.push('El navegador no pudo guardar las nuevas sesiones. Se perderán al cerrar o recargar.');
     records = updated;
+    notifyCoach();
     render();
     byId('aviso').textContent = [`Nuevas: ${added}. Repetidas: ${repeated}. Incompletas: ${incomplete}.`, ...messages].join(' ');
   } finally {
@@ -918,6 +919,9 @@ function library(run) {
       <div class="pair"><label>Nombre<input name="title" maxlength="120" placeholder="${run?'Ej. Series en pista':'Ej. Menú de primavera'}"></label>
       <label>Fecha<input type="date" name="date" required></label></div>
       <label>${run ? 'Ruta, capturas o documentos' : 'PDF, fotografías o texto'}<input type="file" name="files" multiple accept="image/*,.heic,.pdf,.txt${run?',.gpx,.tcx':''}"></label>
+      ${run ? `<div class="pair"><label>Actividad<select name="sport"><option>Salida</option><option>Caminata</option><option>Carrera</option><option>Fuerza</option><option value="ignore">Excluir del plan</option></select></label>
+      <label>Esfuerzo<select name="effort"><option value="">Sin valorar</option><option value="easy">Cómodo y recuperado</option><option value="normal">Controlado</option><option value="hard">Demasiado exigente</option></select></label></div>
+      <small>El entrenador usa sesiones recientes. Excluye rutas previstas y ejemplos. Marca la actividad para comparar salidas del mismo tipo.</small>` : ''}
       <div class="uploads"></div>
       <label>${run ? 'Notas del entrenamiento' : 'Texto de la dieta'}<textarea rows="4" name="notes" placeholder="${run?'Sensaciones, terreno, indicaciones…':'Pega o escribe aquí el plan de alimentación…'}"></textarea></label>
       ${run ? `<div class="ocr">
@@ -985,6 +989,7 @@ function library(run) {
     }
   }
   function refresh(id) {
+    if (run) { trainingFiles = entries; notifyCoach(); }
     entries.sort((a,b)=>b.date.localeCompare(a.date) || b.saved-a.saved);
     picker.replaceChildren(...entries.map(row=>new Option(row.date+' · '+row.title, row.id)));
     display(entries.find(x=>x.id===id) || entries[0]);
@@ -1033,6 +1038,9 @@ function library(run) {
     pending = [...(item?.files || [])];
     uploads();
     if (run) {
+      field('sport').value = item?.sport || fromHistory?.sport || 'Salida';
+      if (!field('sport').value) field('sport').value = 'ignore';
+      field('effort').value = item?.effort || '';
       field('coords').value = item?.coords || '';
       find('.intervals').replaceChildren();
       for (const row of item?.intervals || []) addInterval(find('.intervals'),row);
@@ -1098,6 +1106,8 @@ function library(run) {
         title: field('title').value.trim() || pending[0]?.name || (run?'Entrenamiento':'Dieta'),
         notes:field('notes').value.trim(), files:pending, saved:Date.now() };
       if (run) {
+        entry.sport = field('sport').value;
+        entry.effort = field('effort').value;
         entry.intervals = [...find('.intervals').children].map(line=>{
           const [kind,meters,time,bpm] = line.querySelectorAll('select,input');
           const seconds = time.value.replace(',', '.').split(':').reduce((n,v)=>n*60+Number(v),0);
@@ -1145,8 +1155,22 @@ function library(run) {
   archive('getAll').then(items=>{
     entries = items.filter(x=>x.kind===kind);
     if (form.hidden) refresh();
+    else if (run) { trainingFiles = entries; notifyCoach(); }
   }).catch(()=>{ message.textContent = 'No se pudo abrir el archivo local. Revisa los permisos de almacenamiento del navegador.'; });
 }
 let openWorkout;
+let trainingFiles = [];
+function notifyCoach() {
+  const imported = records.map(r=>({...r,date:localDay(new Date(r.timestamp)),saved:r.timestamp}));
+  const sessions = trainingFiles.map(item=>{
+    const rows = item.intervals || [];
+    const summary = rows.find(r=>r.type==='Resumen');
+    const total = key => summary?.[key] ?? (rows.length ? rows.reduce((n,r)=>n+r[key],0) : item.route?.[key]);
+    return {date:item.date,saved:item.saved,sport:item.sport || 'Salida',effort:item.effort,
+      meters:total('meters'),seconds:total('seconds')};
+  });
+  document.dispatchEvent(new CustomEvent('fitness-history',{detail:[...sessions,...imported]}));
+}
+setTimeout(notifyCoach,0);
 library(true);
 library(false);

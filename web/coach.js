@@ -238,8 +238,8 @@ function exerciseLog({ code, count, target, unilateral }, allowed) {
   return panel;
 }
 
-function strength(week, index, home, agility) {
-  const easy = week % 4 === 0 || week === 26;
+function strength(week, index, home, agility, lighter) {
+  const easy = lighter || week % 4 === 0 || week === 26;
   const sets = week <= 4 || easy || index === 2 ? 1 : 2;
   const exercises = (home ? [homeA, homeB, gymC] : [gymA, gymB, gymC])[index];
   const steps = [['Inicio · 10 min', home ? 'Marcha suave en el sitio y movilidad de tobillos y hombros.' : 'Bici o elíptica suave. Aumenta el paso poco a poco, siempre a ritmo de conversación.']];
@@ -266,7 +266,7 @@ function strength(week, index, home, agility) {
     title: (home ? 'Casa' : 'Gimnasio') + ' ' + label + ' · ' + ['Piernas, empuje y remo', 'Cadera, espalda y pecho', 'Cuerpo completo ligero'][index],
     short: (home ? 'Casa' : 'Fuerza') + ' ' + label,
     guide: 'Carga ligera. Reserva varias repeticiones, suelta el aire al hacer fuerza y descansa 90–120 s o más si hace falta. Si se agota el bloque, omite los ejercicios restantes. En casa usa una silla estable y una goma bien anclada.',
-    steps: [...steps, end], home, strength: true,
+    steps: [...steps, end], home, strength: true, lighter,
   };
 }
 
@@ -337,7 +337,7 @@ function timed(session, day) {
   if (available < (session.strength ? 35 : 25)) {
     return { short: 'Aplazar', title: 'Aplaza la sesión', guide: 'Falta tiempo para completar el inicio, el trabajo y la vuelta a la calma. Descansa hoy sin juntar dos sesiones mañana.', steps: [], rest: true };
   }
-  const extra = session.strength && !session.home && state.week >= 5 && state.week % 4 !== 0 && state.week !== 26 && available >= 60;
+  const extra = !session.lighter && session.strength && !session.home && state.week >= 5 && state.week % 4 !== 0 && state.week !== 26 && available >= 60;
   if (extra) session.steps.splice(1, 0, ['Cardio adicional · 10 min', 'Solo si ya toleras 20 minutos en total. Omítelo si te resta fuerza para las piernas.']);
   const warm = extra ? 20 : 10;
   const cap = session.strength ? (session.home ? 15 : 45) : session.minutes;
@@ -376,8 +376,76 @@ function walkingOnly() {
   return state.week <= walkingWeeks || !expanded() || !state.paseo || !state.trote || !state.baseLista || (state.week > 18 && !state.fondoListo);
 }
 
+let recent = [];
+document.addEventListener('fitness-history', event => {
+  const today = new Date();
+  const midnight = new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  const cutoff = new Date(midnight);
+  cutoff.setDate(cutoff.getDate()-20);
+  recent = event.detail.filter(r=>{
+    const date = new Date(r.date+'T00:00:00');
+    return date>=cutoff && date<=midnight && (r.sport==='Fuerza' ||
+      (['Salida','Caminata','Carrera'].includes(r.sport) && r.meters>0 && r.seconds>0));
+  }).sort((a,b)=>b.date.localeCompare(a.date) || b.saved-a.saved);
+  renderCoach();
+});
+
+function adapt(day) {
+  const week = state.week;
+  const saved = state.log[slotKey(week,day)];
+  if (saved?.done) return saved.adjustment || {level:week};
+  const before = (week-1)*7+day;
+  const lifts = Object.values(state.lifts || {}).flatMap(history=>
+    Object.entries(history).filter(([n,r])=>r.complete && n<before && before-n<=7));
+  const last = Math.max(...lifts.map(([n])=>Number(n)));
+  const hardLift = lifts.some(([n,r])=>Number(n)===last && (['hard','stop'].includes(r.feel) ||
+    r.rows.some(row=>row.reps!=='' && Number(row.reps)<8)));
+  const strength = recent.find(r=>r.sport==='Fuerza');
+  const outing = recent.find(r=>r.sport!=='Fuerza');
+  const lighter = hardLift || strength?.effort==='hard' || outing?.effort==='hard';
+  let level = week;
+  if (lighter) level = Math.max(1,Math.min(week-1,4));
+  if (outing && (lighter || week!==26)) {
+    // Solo acortar. Una salida rápida no acredita tolerancia a un nivel superior.
+    const minutes = Math.floor(outing.seconds/60);
+    if (lighter || walkingOnly() || outing.sport==='Caminata') {
+      if (outing.sport==='Caminata' && !walkingOnly()) level = Math.min(level,4);
+      if (minutes<30) level = Math.min(level,Math.max(1,Math.floor(minutes/5)-1));
+    } else if (minutes<18) level = Math.min(week,1);
+    else if (week<=18) {
+      while (level>5 && aerobic(level,false,false).minutes>minutes) level--;
+    } else if (outing.sport==='Carrera' && outing.meters<5000) level = 4;
+  }
+  return {lighter,level,hardLift};
+}
+
+function explainAdaptation() {
+  const outing = recent.find(r=>r.sport!=='Fuerza');
+  const strength = recent.find(r=>r.sport==='Fuerza');
+  const text = [];
+  if (outing) {
+    const pace = r=>Math.round(r.seconds*1000/r.meters);
+    const secs = pace(outing);
+    text.push(outing.sport+' · '+outing.date+' · '+(outing.meters/1000).toLocaleString('es-ES')+' km · '+Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')+' min/km.');
+    const previous = recent.find(r=>r.sport===outing.sport && r.date<outing.date && Math.abs(r.meters/outing.meters-1)<=0.2);
+    if (previous && outing.sport!=='Salida') {
+      const diff = secs-pace(previous);
+      text.push(diff ? Math.abs(diff)+' s/km '+(diff<0?'más rápido':'más lento')+' que el '+previous.date+'.' : 'Mismo ritmo que el '+previous.date+'.');
+    }
+  }
+  if (strength) text.push('Fuerza · '+strength.date+' · '+(strength.seconds ? Math.round(strength.seconds/60)+' min.' : 'duración sin registrar.'));
+  get('trend').textContent = text.join(' ') || 'Guarda una salida con tiempo y distancia o importa un entrenamiento para ver la evolución.';
+  const {lighter,level,hardLift} = adapt(selected);
+  get('adjustment').textContent = entry().done ? 'Sesión completada. Selecciona un día pendiente para ver los ajustes.' :
+    lighter ? (hardLift?'Último registro de pesas exigente o con molestias. ':'Esfuerzo elevado registrado. ')+
+      'Propuesta reducida para cuando estés recuperado y autorizado. Una serie de 8 por ejercicio, sin circuito ni cardio extra. Solo marcha. Si hubo síntomas, consulta antes de retomar.' :
+    level<state.week ? 'Por la duración o distancia de la última salida, se aplica el nivel '+level+' al cardio. Mantén la fuerza prevista.' :
+    'Mantén el nivel previsto. Cada máquina usa tus dos últimos registros completados para proponer la carga dentro de tus límites.';
+}
+
 function getSession(day) {
   const w = state.week;
+  const {lighter,level} = adapt(day);
   if (state.outside?.[slotKey(w, day)]) return { ...recovery(false), short: 'Ya entrené', guide: 'La sesión de casa o carrera cuenta como trabajo del día. Descansa y evita repetir la carga.' };
   if (day <= 4 && timeWindow(day).available < 25) {
     return { short: 'Aplazar', title: 'Sin tiempo disponible', guide: 'Descansa. No juntes dos sesiones mañana.', steps: [], rest: true };
@@ -385,7 +453,7 @@ function getSession(day) {
   if (state.extras?.[state.week] === String(day)) return recovery(true);
   if (state.extras?.[state.week] === 'long' && expanded() && w > 18 && !walkingOnly()) {
     if (day === 5) {
-      const run = aerobic(w, true, false);
+      const run = aerobic(level, true, false);
       run.allowed = state.paseo;
       return run;
     }
@@ -393,14 +461,14 @@ function getSession(day) {
   }
   if (day > 4 || (!expanded() && day % 2)) return recovery(false);
   if (day === 1 || day === 3 || (!expanded() && day === 2)) {
-    const run = aerobic(w, day === 3, walkingOnly());
+    const run = aerobic(level, day === 3, walkingOnly());
     run.allowed = state.paseo;
     return timed(run, day);
   }
   const index = day === 4 && !expanded() ? 1 : day / 2;
   const home = state.place === 1 || (state.place === 2 && index !== 0);
-  const agility = index === 1 && state.circuito && state.giros && state.paseo && w >= 5 && w % 4 !== 0 && w !== 26;
-  const session = strength(w, index, home, agility);
+  const agility = !lighter && index === 1 && state.circuito && state.giros && state.paseo && w >= 5 && w % 4 !== 0 && w !== 26;
+  const session = strength(w, index, home, agility, lighter);
   session.allowed = state.pesas && state.paseo && (home || state.cardio);
   if (agility) session.short += ' + circuito';
   return timed(session, day);
@@ -409,7 +477,7 @@ function getSession(day) {
 function renderCoach() {
   const w = state.week;
   get('extra').value = state.extras?.[w] || '';
-  const walking = walkingOnly();
+  const walking = walkingOnly() || adapt(selected).level<=4;
   const schedule = timeWindow();
   get('reloj').textContent = selected > 4 ? 'Fin de semana · Horario libre. Respeta las pausas tras comer.' : !schedule.valid ? 'Revisa el inicio, la salida y el margen.' :
     (schedule.available ? clock(schedule.begin) + '–' + clock(schedule.end) + ' · ' + schedule.available + ' min disponibles' : 'Sin tiempo disponible') + ' · Salida ' + clock(schedule.exit);
@@ -434,6 +502,7 @@ function renderCoach() {
       ? ' Esta semana descansan jueves y viernes. La distancia del jueves pasa al sábado, sin horario laboral.'
       : ' Traslado al sábado disponible desde la semana 19 al cumplir los requisitos de distancia.';
   }
+  explainAdaptation();
   const sessions = weekdays.map((name, i) => getSession(i));
   let done = 0;
   let planned = 0;
@@ -554,6 +623,7 @@ get('anterior').onclick = () => selectWeek(state.week - 1);
 get('posterior').onclick = () => selectWeek(state.week + 1);
 function recordSession() {
   state.log[slotKey(state.week, selected)] = {
+    adjustment: adapt(selected),
     done: get('hecha').checked,
     session: entry().done ? entry().session : get('sesion-titulo').textContent,
     note: get('apunte').value,
