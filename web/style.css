@@ -200,3 +200,18 @@ main > section[id] > h2 { margin-block:1.7rem 1rem; }
 #run-library .table-wrap {border-radius:10px;border:1px solid var(--edge);margin-block:.8rem}
 #run-library .table-wrap th {background:#eaf1ec}
 #run-library .table-wrap tbody tr:hover {background:#f1faf3}
+
+.ocr {padding:1rem;background:#edf6f1;border-radius:12px;margin-block:1rem}
+.ocr p {margin-bottom:.55rem}
+.ocr-status:empty {display:none}
+.ocr-status {font-weight:650;color:var(--green)}
+.ocr textarea {font: .92rem/1.55 ui-monospace,monospace!important}
+.ocr-preview {width:min(100%,420px);height:auto;display:block;border-radius:10px;flex-basis:100%}
+.source-row {grid-column:1/-1;color:var(--muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+.ocr-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem;}
+.ocr-summary:not(:empty) {margin-top:1rem}
+.ocr-summary div {display:grid;background:white;border-radius:10px;padding:.7rem;}
+.ocr-summary small {color:var(--muted)}
+.ocr-summary strong {font-variant-numeric:tabular-nums}
+.ocr-preview {max-height:420px;object-fit:contain;object-position:left top;}
