@@ -69,23 +69,204 @@ function finish() {
   return ['Vuelta a la calma · 10 min', 'Camina cada vez más despacio. Conserva este tiempo aunque llegues tarde.'];
 }
 
+// Las fotos son portadas o fotogramas públicos de las demostraciones.
+const guides = {
+  press: ['Ys3DUOTOuSU', 'Prensa horizontal sentada'],
+  row: ['NJPIOD3xYQg', 'Remo en polea baja'],
+  curl: ['iSX5utHMEdc', 'Curl femoral sentado'],
+  chest: ['lRo9zZ7EwpM', 'Press de pecho sentado', 'hqdefault', 'Inglés'],
+  hip: ['2JFGxckFNKM', 'Abductores en máquina'],
+  calf: ['xDrezw4UkoE', 'Elevación de talones con apoyo'],
+  bench: ['l9e14ATc49Y', 'Banco o silla estable'],
+  pull: ['eSlKErmf5WU', 'Polea alta con barra'],
+  bridge: ['FOE4eoO4nOk', 'Puente en colchoneta', '3'],
+  quad: ['tPFdi8GahrU', 'Extensión de rodilla sentada', '2'],
+  kick: ['QkV5YiwF9ds', 'Extensión de cadera con apoyo'],
+  supported: ['rGeBwjJC8nU', 'Remo con soporte de pecho'],
+  wall: ['_ifxX0U-xrM', 'Flexión contra la pared'],
+  bike: ['nGtC8pJAbPk', 'Bicicleta reclinada'],
+  cross: ['8UjgH8RH608', 'Elíptica'],
+  walk: ['EMiuXoBa2qg', 'Marcha en cinta'],
+  cones: ['DA_eeIV8COE', 'Recorrido entre conos'],
+};
+
+function coachNode(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function guideLink(code) {
+  const [id, label, frame = 'hqdefault', language] = guides[code];
+  const link = coachNode('a', '');
+  link.className = 'exercise-video';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.href = 'https://www.youtube.com/watch?v=' + id;
+  const image = new Image();
+  image.loading = 'lazy';
+  image.referrerPolicy = 'no-referrer';
+  image.alt = label;
+  image.onerror = () => { image.hidden = true; };
+  image.src = 'https://i.ytimg.com/vi/' + id + '/' + frame + '.jpg';
+  link.append(image, coachNode('span', label), coachNode('strong', '▶ Ver vídeo' + (language ? ' · ' + language : '') + ' ↗'));
+  return link;
+}
+
+const sessionNumber = () => (state.week - 1) * 7 + selected;
+const kgText = kg => String(kg).replace('.', ',') + ' kg';
+
+function completedSet(row) {
+  return row.kg !== '' && row.reps !== '' && Number.isFinite(Number(row.kg)) &&
+    Number(row.kg) >= 0 && Number.isInteger(Number(row.reps)) && Number(row.reps) > 0;
+}
+
+function advice(previous, current, limits, target, easy, allowed) {
+  const last = previous[0];
+  if (!allowed) return 'Vista previa · Confirma tus actividades antes de usar las cargas.';
+  if (current.feel === 'stop') return 'Interrumpe la sesión. Consulta antes de retomar el esfuerzo. Ante dolor de pecho, desmayo o dificultad respiratoria intensa, llama al 112.';
+  if (current.feel === 'hard') return 'Deja la serie aquí y reduce la carga en la próxima sesión con tu equipo.';
+  if (current.rows.some(r => r.kg !== '' && limits.max && Number(r.kg) > Number(limits.max))) return 'Superas el límite indicado. Detente y revisa el peso.';
+  if (current.rows.some(r => r.reps !== '' && Number(r.reps) < 8)) return 'No fuerces la repetición. Descansa y revisa el peso antes de seguir.';
+  if (!last) return 'Primera referencia · Usa la carga ligera autorizada y anota cada serie.';
+  if (last.feel === 'stop') return 'Se registraron síntomas. Revisa la vuelta al ejercicio con tu equipo antes de retomar.';
+  if (last.feel === 'hard' || last.rows.some(r => r.reps !== '' && Number(r.reps) < 8)) return 'Revisa la técnica y reduce la carga con tu equipo antes de repetir.';
+  if (!last.rows.every(completedSet)) return 'Registro anterior incompleto. Mantén una carga cómoda y autorizada.';
+  const kg = Number(last.rows[0].kg);
+  if (!kg) return 'Mantén el ejercicio sin carga externa.';
+  if (last.rows.some(r => Number(r.kg) !== kg)) return 'Revisa el peso de cada serie anterior antes de repetir. No se promedian las cargas.';
+  if (limits.max && kg > Number(limits.max)) return 'La carga anterior supera el máximo indicado. Revisa el ajuste antes de empezar.';
+  if (easy || last.light) return 'Sesión ligera · Evita subir el peso. Reduce la carga si lo necesitas.';
+  if (current.rows.length > last.rows.length) return 'Añades una serie. Mantén como máximo ' + kgText(kg) + ' si lo toleras.';
+  const ready = previous.length === 2 && previous.every(s => !s.light && s.feel === 'easy' && s.rows.length === current.rows.length &&
+    s.rows.every(r => completedSet(r) && Number(r.kg) === kg && Number(r.reps) === target));
+  if (!ready) return 'Referencia · ' + kgText(kg) + '. Consolida las repeticiones con margen y técnica estable.';
+  const next = Math.round((kg + Number(limits.step)) * 100) / 100;
+  if (!(Number(limits.step) > 0 && Number(limits.max) > 0 && next > kg)) return 'Objetivo cómodo dos veces. Configura el salto y el tope autorizados para valorar una subida.';
+  if (current.rows.some(r => r.kg !== '' && Number(r.kg) !== kg)) return 'Ya has cambiado el peso. Registra la respuesta y evita un segundo incremento.';
+  if (next > Number(limits.max)) return 'Mantén ' + kgText(kg) + '. El siguiente incremento supera tu tope.';
+  return 'Si sigues recuperado y tienes autorización, valora ' + kgText(next) + ' × 8. Si subes el volumen de carrera, conserva ' + kgText(kg) + '.';
+}
+
+function setField(label, value, min, step, update) {
+  const wrapper = coachNode('label', label);
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.inputMode = step === 1 ? 'numeric' : 'decimal';
+  input.autocomplete = 'off';
+  input.min = min;
+  input.step = step;
+  input.value = value;
+  input.oninput = () => update(input.validity.valid ? input.value : '');
+  wrapper.append(input);
+  return wrapper;
+}
+
+function exerciseLog({ code, count, target, unilateral }, allowed) {
+  const history = state.lifts?.[code] || {};
+  const day = sessionNumber();
+  const previous = Object.keys(history).map(Number).filter(n => n < day && history[n].complete)
+    .sort((a, b) => b - a).slice(0, 2).map(n => history[n]);
+  const current = history[day] || { rows: [], feel: '' };
+  const limits = state.limits?.[code] || {};
+  const panel = coachNode('div', '');
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', guides[code][1]);
+  panel.className = 'lift-log';
+  const hint = coachNode('p', '');
+  hint.className = 'lift-tip';
+  hint.role = 'status';
+  const fields = document.createElement('fieldset');
+  fields.disabled = !allowed;
+  fields.append(coachNode('legend', 'Mis series' + (unilateral ? ' · repeticiones por lado' : '')));
+  const easy = target === 8 || selected === 4;
+  function refresh() {
+    hint.textContent = advice(previous, current, limits, target, easy, allowed);
+  }
+  function save() {
+    state.lifts ??= {};
+    state.lifts[code] ??= {};
+    current.complete = !!entry().done;
+    current.light = easy;
+    state.lifts[code][day] = current;
+    saveCoach();
+    refresh();
+  }
+  for (let i = 0; i < count; i++) {
+    const row = current.rows[i] ??= { kg: '', reps: '' };
+    const line = coachNode('div', '');
+    line.className = 'lift-row';
+    line.setAttribute('role', 'group');
+    line.setAttribute('aria-label', 'Serie ' + (i + 1));
+    line.append(coachNode('strong', 'Serie ' + (i + 1)),
+      setField('kg', row.kg, 0, 0.01, value => { row.kg = value; save(); }),
+      setField('Reps', row.reps, 1, 1, value => { row.reps = value; save(); }));
+    fields.append(line);
+  }
+  const feeling = coachNode('select', '');
+  for (const [value, label] of [['', 'Valora el ejercicio'], ['easy', 'Cómodo, con margen'], ['normal', 'Esfuerzo controlado'], ['hard', 'Me costó demasiado'], ['stop', 'Molestia o síntomas']]) {
+    feeling.add(new Option(label, value));
+  }
+  feeling.value = current.feel;
+  feeling.setAttribute('aria-label', 'Sensaciones');
+  feeling.onchange = () => { current.feel = feeling.value; save(); };
+  fields.append(feeling);
+  if (previous.length) {
+    const last = previous[0];
+    const summary = last.rows.map(row => (row.kg ? kgText(row.kg) : '—') + ' × ' + (row.reps || '—')).join(' · ');
+    panel.append(coachNode('p', 'Última sesión · ' + summary));
+  }
+  panel.append(fields, hint);
+  if (['press', 'row', 'curl', 'chest', 'hip', 'pull', 'quad', 'supported'].includes(code)) {
+    const settings = document.createElement('details');
+    settings.append(coachNode('summary', 'Incremento y límite de esta máquina'));
+    const controls = coachNode('div', '');
+    controls.className = 'lift-row';
+    for (const [name, label] of [['step', 'Salto (kg)'], ['max', 'Tope (kg)']]) {
+      controls.append(setField(label, limits[name] || '', 0.01, 0.01, value => {
+        limits[name] = value;
+        state.limits ??= {};
+        state.limits[code] = limits;
+        saveCoach();
+        refresh();
+      }));
+    }
+    settings.append(controls);
+    panel.append(settings);
+  }
+  refresh();
+  return panel;
+}
+
 function strength(week, index, home, agility) {
   const easy = week % 4 === 0 || week === 26;
   const sets = week <= 4 || easy || index === 2 ? 1 : 2;
   const exercises = (home ? [homeA, homeB, gymC] : [gymA, gymB, gymC])[index];
   const steps = [['Inicio · 10 min', home ? 'Marcha suave en el sitio y movilidad de tobillos y hombros.' : 'Bici o elíptica suave. Aumenta el paso poco a poco, siempre a ritmo de conversación.']];
+  if (!home) steps[0].push({ videos: ['bike', 'cross'] });
   if (agility) steps.push(['Agilidad · 2 pasadas', 'Sustituye el último ejercicio. Camina entre tres conos separados 3 m, con giros amplios. Vuelve recto. Descansa dos minutos. Sin crono.']);
+  if (agility && !home) steps.at(-1).push({ videos: ['cones'] });
+  const codes = [
+    ['press', 'row', 'curl', 'chest', 'hip', 'calf'],
+    ['bench', 'pull', 'bridge', 'chest', 'quad', 'kick'],
+    ['bench', 'supported', 'kick', 'wall', 'calf'],
+  ][index];
   const work = agility ? exercises.slice(0, -1) : exercises;
   work.forEach(([name, cue, unilateral], i) => {
     const count = home || i >= 4 ? 1 : sets;
-    steps.push([name + ' · ' + count + ' × ' + (sets === 1 ? '8' : '8–12') + (unilateral ? ' por lado' : ''), cue]);
+    const code = codes[i];
+    const target = sets === 1 ? 8 : 12;
+    const guide = home ? null : { videos: [code], code, count, target, unilateral };
+    steps.push([name + ' · ' + count + ' × ' + (target === 8 ? '8' : '8–12') + (unilateral ? ' por lado' : ''), cue, guide]);
   });
+  const end = finish();
+  if (!home) end.push({ videos: ['walk'] });
   const label = ['A', 'B', 'C'][index];
   return {
     title: (home ? 'Casa' : 'Gimnasio') + ' ' + label + ' · ' + ['Piernas, empuje y remo', 'Cadera, espalda y pecho', 'Cuerpo completo ligero'][index],
     short: (home ? 'Casa' : 'Fuerza') + ' ' + label,
     guide: 'Carga ligera. Reserva varias repeticiones, suelta el aire al hacer fuerza y descansa 90–120 s o más si hace falta. Si se agota el bloque, omite los ejercicios restantes. En casa usa una silla estable y una goma bien anclada.',
-    steps: [...steps, finish()], home, strength: true,
+    steps: [...steps, end], home, strength: true,
   };
 }
 
@@ -275,13 +456,21 @@ function renderCoach() {
   const intro = document.createElement('p');
   intro.textContent = session.guide;
   const list = document.createElement('ol');
-  for (const [title, cue] of session.steps) {
+  for (const [title, cue, guide] of session.steps) {
     const item = document.createElement('li');
     const heading = document.createElement('strong');
     heading.textContent = title;
     item.append(heading, document.createElement('br'), cue);
+    if (guide) {
+      const media = coachNode('div', '');
+      media.className = 'exercise-media';
+      media.append(...guide.videos.map(guideLink));
+      item.append(media);
+      if (guide.code) item.append(exerciseLog(guide, session.allowed));
+    }
     list.append(item);
   }
+  get('guia-series').hidden = !session.strength || session.home;
   get('horas').textContent = session.hours || '';
   get('pasos').replaceChildren(intro, list);
   get('registro').hidden = session.rest;
@@ -369,6 +558,12 @@ function recordSession() {
     session: entry().done ? entry().session : get('sesion-titulo').textContent,
     note: get('apunte').value,
   };
+  if (state.lifts) {
+    for (const history of Object.values(state.lifts)) {
+      const record = history[sessionNumber()];
+      if (record) record.complete = get('hecha').checked;
+    }
+  }
   saveCoach();
 }
 get('apunte').oninput = recordSession;
