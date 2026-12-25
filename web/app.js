@@ -154,6 +154,13 @@ function render() {
     ];
     const row = document.createElement('tr');
     values.forEach((value) => { row.insertCell().textContent = value; });
+    const button = document.createElement('button');
+    button.textContent = 'Analizar ↗';
+    button.onclick = () => {
+      location.hash = 'rutas';
+      openWorkout(activity);
+    };
+    row.insertCell().append(button);
     return row;
   });
   byId('historial').replaceChildren(...rows);
@@ -296,3 +303,455 @@ byId('fichas').addEventListener('change', async (event) => {
     byId('error-fichas').textContent = 'No se pudo leer el archivo de fichas. Selecciona el JSON de Gestión Fitness.';
   }
 });
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+const pages = [...document.querySelectorAll('main > section[id]')];
+function navigate() {
+  const target = $(location.hash.slice(1));
+  const active = target?.closest('main > section[id]') || $('fuerza');
+  for (const section of pages) section.hidden = section !== active;
+  document.querySelector('.hero').hidden = active !== $('fuerza');
+  for (const link of document.querySelectorAll('.top nav a')) {
+    if (link.hash === '#' + active.id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  if (target && target !== active) {
+    if (target.tagName === 'DETAILS') target.open = true;
+    target.scrollIntoView();
+  } else window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', navigate);
+navigate();
+
+const db = new Promise((resolve, reject) => {
+  const request = indexedDB.open('gestion-fitness.archivo', 1);
+  request.onupgradeneeded = () => request.result.createObjectStore('files', { keyPath: 'id' });
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+async function archive(action, value) {
+  const database = await db;
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('files', action === 'getAll' ? 'readonly' : 'readwrite');
+    const req = tx.objectStore('files')[action](value);
+    tx.oncomplete = () => resolve(req.result);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+const fmt = n => n.toLocaleString('es-ES', { maximumFractionDigits: 2 });
+const pace = (seconds, meters) => seconds > 0 && meters > 0 ? duration(1000 * seconds / meters) + ' /km' : '—';
+const localDay = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const value = (node, tag) => finite(node.querySelector(tag)?.textContent ?? null);
+
+function distance(a, b) {
+  const rad = Math.PI / 180;
+  const x = Math.sin((b.lat - a.lat) * rad / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(Math.min(1, x)));
+}
+
+function parseRoute(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (doc.querySelector('parsererror')) throw Error('Archivo GPS ilegible.');
+  const tcx = doc.documentElement.localName === 'TrainingCenterDatabase';
+  const tracks = [...doc.querySelectorAll(tcx ? 'Track' : 'trkseg, rte')];
+  const segments = [];
+  let meters = 0, seconds = 0, ascent = 0, validTime = true, elevation = false, first;
+  const splits = [];
+  let next = 1000, last = 0;
+  for (const track of tracks) {
+    const points = [];
+    for (const node of track.querySelectorAll(tcx ? 'Trackpoint' : 'trkpt, rtept')) {
+      const lat = Number(tcx ? node.querySelector('LatitudeDegrees')?.textContent : node.getAttribute('lat') ?? NaN);
+      const lon = Number(tcx ? node.querySelector('LongitudeDegrees')?.textContent : node.getAttribute('lon') ?? NaN);
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) continue;
+      const time = Date.parse(node.querySelector(tcx ? 'Time' : 'time')?.textContent);
+      const ele = Number(node.querySelector(tcx ? 'AltitudeMeters' : 'ele')?.textContent);
+      const point = { lat, lon, time, ele };
+      const prev = points.at(-1);
+      if (first == null && Number.isFinite(time)) first = time;
+      if (prev) {
+        const length = distance(prev, point);
+        const delta = (time - prev.time) / 1000;
+        if (length > 100000) throw Error('Hay un salto GPS de más de 100 km. Revisa el archivo.');
+        if (Number.isFinite(ele) && Number.isFinite(prev.ele)) {
+          ascent += Math.max(0, ele - prev.ele);
+          elevation = true;
+        }
+        if (!(delta >= 0)) validTime = false;
+        if (validTime) {
+          while (length && meters + length >= next) {
+            const at = seconds + delta * (next - meters) / length;
+            splits.push({ meters: 1000, seconds: at - last, type: 'Km' });
+            next += 1000;
+            last = at;
+          }
+          seconds += delta;
+        }
+        meters += length;
+      }
+      points.push(point);
+    }
+    if (points.length >= 2) segments.push(points);
+  }
+  if (validTime && meters - next + 1000 > 1) splits.push({ meters: meters - next + 1000, seconds: seconds - last, type: 'Final' });
+  const laps = [...doc.querySelectorAll('Activity > Lap')].map(lap => ({
+    type: ({ Resting: 'Recuperación', Active: 'Activa' })[lap.querySelector('Intensity')?.textContent] || 'Vuelta',
+    meters: value(lap, 'DistanceMeters'), seconds: value(lap, 'TotalTimeSeconds'),
+    bpm: value(lap, 'AverageHeartRateBpm Value'), max: value(lap, 'MaximumHeartRateBpm Value'),
+  }));
+  const activity = doc.querySelector('Activities > Activity');
+  const summary = activity && readTcx(activity);
+  const pulses = [...doc.getElementsByTagNameNS('*',tcx ? 'HeartRateBpm' : 'hr')]
+    .map(node=>Number(node.textContent)).filter(n=>n>0);
+  const pulseMean = pulses.length ? pulses.reduce((s,n)=>s+n,0)/pulses.length : null;
+  if (doc.querySelectorAll('Activities > Activity').length > 1) throw Error('Selecciona un TCX de una sola sesión para analizar sus series.');
+  if (!segments.length && !laps.length) throw Error('Se necesita un GPX con trazado o un TCX con vueltas.');
+  return { segments, meters: summary?.meters ?? meters, seconds: summary?.seconds ?? (validTime ? seconds : 0),
+    ascent: elevation ? Math.round(ascent) : null, bpm: summary?.bpm ?? pulseMean, splits: validTime ? splits : [], laps, first: summary?.timestamp || first };
+}
+
+function drawTrack(segments) {
+  const box = el('div', null, 'route-view');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 720 340');
+  svg.setAttribute('aria-label', 'Trazado GPS con el norte arriba');
+  svg.setAttribute('role', 'img');
+  const points = segments.flat();
+  let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+  for (const p of points) {
+    west = Math.min(west, p.lon);
+    east = Math.max(east, p.lon);
+    south = Math.min(south, p.lat);
+    north = Math.max(north, p.lat);
+  }
+  const factor = Math.cos((north + south) * Math.PI / 360);
+  const scale = Math.min(646 / ((east - west) * factor), 278 / (north - south), 1e8);
+  const xy = p => [360 + (p.lon - (west + east) / 2) * factor * scale, 170 - (p.lat - (north + south) / 2) * scale];
+  function shape(tag, attrs) {
+    const node = document.createElementNS(svg.namespaceURI, tag);
+    for (const [k,v] of Object.entries(attrs)) node.setAttribute(k, v);
+    svg.append(node);
+  }
+  for (const part of segments) {
+    const coords = part.map(p => xy(p).map(n => n.toFixed(1)).join(',')).join(' ');
+    shape('polyline', { points: coords, fill: 'none', stroke: '#c4fb76', 'stroke-width': 4, 'stroke-linecap':'round', 'stroke-linejoin':'round' });
+  }
+  for (const [p,fill,r] of [[points[0], '#fff', 10],[points.at(-1), '#ff915e', 6]]) {
+    const [cx, cy] = xy(p);
+    shape('circle', {cx, cy, r, fill, stroke:'#12382f', 'stroke-width':2});
+  }
+  box.append(svg, el('small','● Inicio　🟠 Fin　 ·　Norte ↑　 ·　Trazado GPS local sin callejero'));
+  const track = el('input');
+  track.type = 'range';
+  track.min = 0;
+  track.max = points.length - 1;
+  track.value = 0;
+  track.setAttribute('aria-label','Recorrer los puntos del trazado');
+  const readout = el('output');
+  const pin = document.createElementNS(svg.namespaceURI,'circle');
+  pin.setAttribute('r', 12);
+  pin.setAttribute('stroke', 'white');
+  pin.setAttribute('stroke-width', 3);
+  pin.setAttribute('fill', 'none');
+  svg.append(pin);
+  const cumulative = [];
+  let length = 0;
+  for (const segment of segments) {
+    segment.forEach((point,i)=>{
+      if (i) length += distance(segment[i-1],point);
+      cumulative.push(length);
+    });
+  }
+  track.oninput = () => {
+    const index = track.valueAsNumber;
+    const point = points[index];
+    const [x,y] = xy(point);
+    pin.setAttribute('cx',x);
+    pin.setAttribute('cy',y);
+    readout.textContent = fmt(cumulative[index]/1000)+' km' +
+      (Number.isFinite(point.ele) ? ' · Altitud '+Math.round(point.ele)+' m' : '') +
+      (Number.isFinite(point.time) ? ' · '+new Date(point.time).toLocaleTimeString('es-ES') : '');
+  };
+  track.oninput();
+  box.append(el('small','Inicio blanco　·　Fin naranja　·　Norte ↑　·　GPS sin callejero'),svg,track,readout);
+  return box;
+}
+
+function analysis(rows) {
+  const group = el('div');
+  const active = rows.filter(r => ['Serie','Km','Activa','Vuelta'].includes(r.type) && r.meters > 0 && r.seconds > 0);
+  const speed = r => r.seconds / r.meters;
+  if (active.length > 1) {
+    const total = active.reduce((s,r)=>s+r.meters,0);
+    const effort = active.reduce((s,r)=>s+r.seconds,0);
+    const rest = rows.filter(r=>r.type==='Recuperación').reduce((s,r)=>s+r.seconds,0);
+    group.append(el('p',active.length+' tramos comparables · '+fmt(total)+' m · Ritmo conjunto '+pace(effort,total)+(rest?' · Recuperación '+duration(rest):'')));
+  }
+  if (active.length) {
+    const best = active.reduce((a,b) => speed(a) < speed(b) ? a : b);
+    const diff = (speed(active.at(-1)) / speed(active[0]) - 1) * 100;
+    group.append(el('p', 'Mejor ritmo · ' + pace(best.seconds,best.meters) + (active.length > 1 ?
+      '　·　Último tramo frente al primero: ' + fmt(Math.abs(diff)) + ' % ' + (diff > 0 ? 'más lento' : diff < 0 ? 'más rápido' : 'de diferencia') : ''), 'emphasis'));
+  }
+  const table = el('table');
+  const head = table.createTHead().insertRow();
+  for (const label of ['Tramo','Metros','Tiempo','Min/km','Pulso medio','Máx.','Ritmo relativo']) head.append(el('th',label));
+  const body = table.createTBody();
+  const fastest = rows.reduce((max,r) => r.seconds ? Math.max(max, r.meters / r.seconds) : max, 0);
+  rows.forEach((r,i) => {
+    const line = body.insertRow();
+    const values = [i+1 + ' · ' + r.type, r.meters == null ? '—' : fmt(r.meters), r.seconds ? duration(r.seconds) : '—', pace(r.seconds,r.meters), r.bpm || '—', r.max || '—'];
+    for (const cell of values) line.insertCell().textContent = cell;
+    const bar = el('span',null,'speed-bar');
+    bar.style.width = (r.seconds && fastest ? 100 * r.meters / r.seconds / fastest : 0) + '%';
+    line.insertCell().append(bar);
+  });
+  const scroll = el('div',null,'table-wrap');
+  scroll.append(table);
+  group.append(scroll,el('small','Barras más largas indican más velocidad. El resumen de ritmo excluye recuperaciones y el último kilómetro incompleto.'));
+  return group;
+}
+function addInterval(container, data = {}) {
+  const row = el('div',null,'interval');
+  row.innerHTML = `<label>Tipo<select name="kind"><option>Serie</option><option>Recuperación</option><option>Calentamiento</option><option>Vuelta a la calma</option></select></label>
+    <label>Metros<input type="number" min="0" step="any" name="meters" required placeholder="400"></label>
+    <label>Tiempo<input name="time" required inputmode="text" placeholder="1:45" pattern="([0-9]+:)?[0-9]+:[0-5][0-9]"></label>
+    <label>Pulso medio<input name="bpm" min="1" type="number" placeholder="lpm"></label>
+    <button type="button" aria-label="Quitar tramo">×</button>`;
+  row.querySelector('button').onclick = () => row.remove();
+  row.querySelector('select').value = data.type || 'Serie';
+  for (const input of row.querySelectorAll('input')) input.value = data[input.name] ?? '';
+  container.append(row);
+}
+
+function showDocument(file, url) {
+  const view = el('div',null,'document-view');
+  const link = el('a', 'Descargar · ' + file.name);
+  link.href = url;
+  link.download = file.name;
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    const frame = el('iframe');
+    frame.title = file.name;
+    frame.setAttribute('sandbox','');
+    frame.src = url;
+    view.append(frame);
+  } else if (file.type.startsWith('image/') || /\.(png|jpe?g|heic|webp)$/i.test(file.name)) {
+    const img = new Image();
+    img.alt = file.name;
+    img.src = url;
+    img.onerror = () => img.replaceWith(el('p','Este navegador no muestra la imagen. Puedes descargar el original.'));
+    view.append(img);
+  }
+  view.append(link);
+  return view;
+}
+
+function report(entry) {
+  const view = el('div');
+  const route = entry.route;
+  const manual = entry.intervals;
+  const meters = manual.length ? manual.reduce((s,r)=>s+r.meters,0) : route?.meters;
+  const seconds = manual.length ? manual.reduce((s,r)=>s+r.seconds,0) : route?.seconds;
+  const measured = manual.length && manual.every(r=>r.bpm);
+  const mean = measured ? manual.reduce((s,r)=>s+r.seconds*r.bpm,0)/seconds : manual.length ? null : route?.bpm;
+  if (meters || seconds) {
+    const stats = el('div',null,'metrics');
+    for (const [label, result] of [['Distancia',meters ? fmt(meters/1000)+' km':'—'],['Tiempo',seconds ? duration(seconds):'—'],
+      ['Ritmo medio',pace(seconds,meters)],['Velocidad',meters && seconds ? fmt(3.6*meters/seconds)+' km/h':'—'],
+      ['Pulso medio',mean ? Math.round(mean)+' lpm':'—'],['Ascenso GPS',route?.ascent != null ? route.ascent+' m':'—']]) {
+      const card = el('div');
+      card.append(el('span',label),el('strong',result));
+      stats.append(card);
+    }
+    view.append(stats);
+  }
+  if (route?.segments.length) view.append(drawTrack(route.segments));
+  for (const [name, rows] of [['Series anotadas', manual],['Vueltas del reloj', route?.laps],['Parciales GPS',route?.splits]]) {
+    if (!rows?.length) continue;
+    view.append(el('h3',name),analysis(rows));
+  }
+  if (route) view.append(el('p','Los parciales usan la distancia GPS y el tiempo entre puntos de cada segmento. El reloj puede descontar pausas. El desnivel suma subidas sin filtrar.','muted'));
+  if (manual.length && route) view.append(el('p','Los totales usan los tramos escritos. El recorrido y las vueltas del archivo se muestran por separado.','muted'));
+  if (!route && !manual.length) view.append(el('p','Para calcular ritmos, edita la ficha y anota los tramos o añade un GPX o TCX.'));
+  return view;
+}
+
+function library(run) {
+  const root = $(run ? 'run-library' : 'diet-library');
+  const kind = run ? 'run' : 'diet';
+  const empty = run ? 'Guarda tu primer recorrido' : 'Añade tu primera dieta';
+  root.innerHTML = `<div class="library-tools"><select aria-label="Historial de fichas"></select><button class="primary" type="button">${run ? '+ Nueva sesión' : '+ Nueva dieta'}</button></div>
+    <form class="panel studio">
+      <div class="pair"><label>Nombre<input name="title" maxlength="120" placeholder="${run?'Ej. Series en pista':'Ej. Menú de primavera'}"></label>
+      <label>Fecha<input type="date" name="date" required></label></div>
+      <label>${run ? 'Ruta, capturas o documentos' : 'PDF, fotografías o texto'}<input type="file" name="files" multiple accept="image/*,.heic,.pdf,.txt${run?',.gpx,.tcx':''}"></label>
+      <div class="uploads"></div>
+      <label>${run ? 'Notas del entrenamiento' : 'Texto de la dieta'}<textarea rows="4" name="notes" placeholder="${run?'Sensaciones, terreno, indicaciones…':'Pega o escribe aquí el plan de alimentación…'}"></textarea></label>
+      ${run ? `<p class="muted">GPX o TCX para dibujar un recorrido. Una captura se conserva como referencia visual. Puedes escribir las series que aparecen en ella.</p>
+      <details><summary>Introducir una ruta por coordenadas</summary>
+      <label>Latitud y longitud en grados, una pareja por línea<textarea rows="3" name="coords" placeholder="40.4168, -3.7038&#10;40.4180, -3.7020"></textarea></label></details>
+      <h3>Series y recuperaciones</h3><p class="muted">Tiempo en min:seg o h:min:seg. Ejemplo: 400 m en 1:45. Incluye las pausas para calcular el tiempo total.</p>
+      <div class="intervals"></div><button type="button" class="more">+ Añadir tramo</button>` : ''}
+      <div class="actions"><button class="primary">Guardar ${run?'y analizar':'dieta'}</button><button type="button" class="cancel">Cancelar</button></div>
+    </form>
+    <p role="status" class="feedback"></p><article class="panel result"></article>
+    <p class="muted">Solo en este navegador · Guarda los originales en tu carpeta privada. Borrar los datos del navegador borra estas fichas.</p>`;
+  const find = sel => root.querySelector(sel);
+  const form = find('form'), picker = find('select'), result = find('.result'), message = find('.feedback');
+  const field = name => form.elements.namedItem(name);
+  let entries = [], current, pending = [], urls = [];
+  const create = root.querySelector('.primary');
+  function display(item) {
+    current = item;
+    urls.forEach(url=>URL.revokeObjectURL(url));
+    urls = [];
+    form.hidden = true;
+    create.hidden = false;
+    picker.hidden = !item;
+    result.replaceChildren();
+    if (!item) {
+      result.append(el('h3',empty),el('p',run?'Importa un GPX o TCX, adjunta una captura o escribe tus tiempos por serie.':'Conserva distintas versiones de tu menú por fecha.'));
+      return;
+    }
+    picker.value = item.id;
+    const actions = el('div',null,'actions');
+    const edit = el('button','Editar');
+    const remove = el('button','Eliminar');
+    edit.onclick = () => start(item);
+    remove.onclick = async () => {
+      if (!confirm('¿Eliminar esta ficha y sus adjuntos del navegador?')) return;
+      try {
+        await archive('delete',item.id);
+        entries = entries.filter(row=>row.id !== item.id);
+        refresh();
+      } catch { message.textContent = 'No se pudo eliminar la ficha.'; }
+    };
+    actions.append(edit,remove);
+    result.append(el('small',item.date),el('h3',item.title), actions);
+    if (item.notes) result.append(el('p',item.notes,'free-text'));
+    if (run) result.append(report(item));
+    for (const file of item.files) {
+      const url = URL.createObjectURL(file);
+      urls.push(url);
+      result.append(showDocument(file,url));
+    }
+  }
+  function refresh(id) {
+    entries.sort((a,b)=>b.date.localeCompare(a.date) || b.saved-a.saved);
+    picker.replaceChildren(...entries.map(row=>new Option(row.date+' · '+row.title, row.id)));
+    display(entries.find(x=>x.id===id) || entries[0]);
+  }
+  function uploads() {
+    const box = find('.uploads');
+    box.replaceChildren();
+    pending.forEach((file,i)=>{
+      const row = el('div',file.name+' ');
+      const remove = el('button','Quitar');
+      remove.type = 'button';
+      remove.onclick = () => {pending.splice(i,1); uploads();};
+      row.append(remove);
+      box.append(row);
+    });
+  }
+  function start(item, fromHistory) {
+    form.reset();
+    form.dataset.id = item?.id || '';
+    field('title').value = item?.title || '';
+    field('notes').value = item?.notes || '';
+    field('date').value = item?.date || localDay();
+    if (fromHistory) {
+      field('title').value = fromHistory.sport + ' · ' + fromHistory.source;
+      const sessionDay = new Date(fromHistory.timestamp);
+      field('date').value = new Date(+sessionDay - sessionDay.getTimezoneOffset()*60000).toISOString().slice(0,10);
+      field('notes').value = 'Sesión importada · ' + duration(fromHistory.seconds) +
+        (fromHistory.meters ? ' · ' + fmt(fromHistory.meters) + ' m' : '') +
+        (fromHistory.bpm ? ' · ' + Math.round(fromHistory.bpm) + ' lpm' : '');
+    }
+    pending = [...(item?.files || [])];
+    uploads();
+    if (run) {
+      field('coords').value = item?.coords || '';
+      find('.intervals').replaceChildren();
+      for (const row of item?.intervals || []) addInterval(find('.intervals'),row);
+    }
+    form.hidden = false;
+    create.hidden = picker.hidden = result.hidden = true;
+    message.textContent = '';
+    field('title').focus();
+  }
+  if (run) openWorkout = workout => start(null,workout);
+  if (run) find('.more').onclick = () => addInterval(find('.intervals'));
+  field('files').onchange = async () => {
+    const files = [...field('files').files];
+    field('files').value = '';
+    for (const file of files) {
+      if (/\.txt$/i.test(file.name)) field('notes').value += '\n' + await file.text();
+      else pending.push(file);
+    }
+    uploads();
+  };
+  picker.onchange = () => display(entries.find(x=>x.id===picker.value));
+  create.onclick = () => start();
+  find('.cancel').onclick = () => {result.hidden = false; display(current); message.textContent = '';};
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const submit = form.querySelector('button.primary');
+    submit.disabled = true;
+    try {
+      const entry = { id: form.dataset.id || crypto.randomUUID(), kind, date: field('date').value,
+        title: field('title').value.trim() || pending[0]?.name || (run?'Entrenamiento':'Dieta'),
+        notes:field('notes').value.trim(), files:pending, saved:Date.now() };
+      if (run) {
+        entry.intervals = [...find('.intervals').children].map(line=>{
+          const [kind,meters,time,bpm] = line.querySelectorAll('select,input');
+          const seconds = time.value.split(':').reduce((n,v)=>n*60+Number(v),0);
+          if (!(seconds > 0 && seconds < 86400)) throw Error('Revisa el tiempo de cada serie.');
+          return { type:kind.value, meters:meters.valueAsNumber, time:time.value, seconds, bpm:bpm.valueAsNumber || null };
+        });
+        entry.coords = field('coords').value.trim();
+        const gps = pending.filter(f=>/\.(gpx|tcx)$/i.test(f.name));
+        if (gps.length + Number(!!entry.coords) > 1) throw Error('Usa un solo trazado por ficha.');
+        if (gps.length) {
+          entry.route = parseRoute(await gps[0].text());
+          if (!form.dataset.id && entry.date === localDay() && entry.route.first) {
+            const start = new Date(entry.route.first);
+            entry.date = new Date(+start - start.getTimezoneOffset()*60000).toISOString().slice(0,10);
+          }
+        }
+        if (entry.coords) {
+          const points = entry.coords.split(/\n+/).map(line=>{
+            const pair = line.trim().split(/[,;\s]+/).map(Number);
+            if (/^[,;]|[,;]$/.test(line.trim()) || pair.length!==2 || !(Math.abs(pair[0])<=90 && Math.abs(pair[1])<=180)) throw Error('Revisa las coordenadas del recorrido.');
+            return '<rtept lat="'+pair[0]+'" lon="'+pair[1]+'"/>';
+          });
+          entry.route = parseRoute('<gpx><rte>'+points.join('')+'</rte></gpx>');
+        }
+      }
+      if (entry.intervals?.some(r=>r.type==='Serie' && !r.meters)) throw Error('Indica la distancia de cada serie. Puedes usar 0 m en las recuperaciones.');
+      if (!entry.notes && !pending.length && !entry.route && !entry.intervals?.length) throw Error('Añade un archivo, texto o tramos para guardar.');
+      if (!entry.date) throw Error('Indica la fecha de la ficha.');
+      await archive('put',entry);
+      entries = [entry,...entries.filter(x=>x.id!==entry.id)];
+      result.hidden = false;
+      refresh(entry.id);
+      message.textContent = 'Guardado en este navegador.';
+    } catch (e) {
+      message.textContent = e.name === 'QuotaExceededError' ? 'Espacio insuficiente. Conserva una copia de los archivos.' : e.message;
+    } finally { submit.disabled = false; }
+  };
+  display();
+  archive('getAll').then(items=>{
+    entries = items.filter(x=>x.kind===kind);
+    if (form.hidden) refresh();
+  }).catch(()=>{ message.textContent = 'No se pudo abrir el archivo local. Revisa los permisos de almacenamiento del navegador.'; });
+}
+let openWorkout;
+library(true);
+library(false);
